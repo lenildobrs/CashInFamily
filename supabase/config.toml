@@ -1,0 +1,28 @@
+project_id = "cash-in-family"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+shadow_port = 54320
+major_version = 17
+
+[db.migrations]
+enabled = true
+
+[db.seed]
+enabled = false
+
+[auth]
+enable_signup = false
+enable_anonymous_sign_ins = false
+
+[auth.sessions]
+inactivity_timeout = "30m"
+
+[auth.rate_limit]
+sign_in_sign_ups = 10
