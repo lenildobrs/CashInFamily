@@ -78,6 +78,7 @@ export async function createTransactionAction(_: TransactionActionState, formDat
   const { data: membership, error: membershipError } = await supabase
     .from("household_members")
     .select("household_id")
+    .eq("user_id", userId)
     .maybeSingle();
   if (membershipError || !membership) return { error: "Não foi possível identificar sua casa." };
 
@@ -106,10 +107,11 @@ export async function updateTransactionAction(_: TransactionActionState, formDat
   const parsed = transactionUpdateSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Confira os dados do lançamento." };
 
-  const { supabase } = await requireSecondFactor();
+  const { supabase, userId } = await requireSecondFactor();
   const { data: membership, error: membershipError } = await supabase
     .from("household_members")
     .select("household_id")
+    .eq("user_id", userId)
     .maybeSingle();
   if (membershipError || !membership) return { error: "Não foi possível identificar sua casa." };
 

@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Heart } from "lucide-react";
+import { AuthShell } from "../../auth-shell";
 
 import { SetupForm } from "./setup-form";
 import { createClient } from "@/lib/supabase/server";
 
 export default function HouseholdSetupPage() {
-  return <Suspense fallback={<main className="min-h-screen" />}><HouseholdSetupContent /></Suspense>;
+  return <Suspense fallback={<main role="status" className="min-h-dvh p-6">Carregando…</main>}><HouseholdSetupContent /></Suspense>;
 }
 
 async function HouseholdSetupContent() {
@@ -20,25 +20,22 @@ async function HouseholdSetupContent() {
   const { data: membership, error } = await supabase
     .from("household_members")
     .select("id")
+    .eq("user_id", data.claims.sub)
     .maybeSingle();
   if (error) {
-    return <SetupMessage message="Não foi possível consultar sua casa. Confira se a migração inicial foi aplicada ao Supabase." />;
+    return (
+      <AuthShell title="Não foi possível consultar sua casa" description="Confira sua conexão e tente novamente.">
+        <form action="/household/setup">
+          <button type="submit" className="min-h-12 w-full rounded-xl bg-[#006554] font-semibold text-white hover:bg-[#064e46]">Tentar novamente</button>
+        </form>
+      </AuthShell>
+    );
   }
   if (membership) redirect("/");
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-5 py-12">
-      <section className="w-full max-w-md rounded-3xl border border-border/80 bg-white/90 p-7 shadow-sm sm:p-9">
-        <div className="flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Heart size={22} /></div>
-        <p className="mt-6 text-sm font-medium text-[#71856e]">Primeiro passo</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Crie a casa de vocês</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">A casa reúne as finanças do casal em um espaço privado. Depois você poderá convidar o segundo membro.</p>
-        <SetupForm />
-      </section>
-    </main>
+    <AuthShell title="Crie a casa de vocês" description="A casa reúne as contas e os lançamentos do casal. Depois, você poderá convidar a outra pessoa.">
+      <SetupForm />
+    </AuthShell>
   );
-}
-
-function SetupMessage({ message }: { message: string }) {
-  return <main className="flex min-h-screen items-center justify-center px-5"><p className="max-w-md rounded-2xl border border-border bg-white p-6 text-sm leading-6 text-muted-foreground">{message}</p></main>;
 }

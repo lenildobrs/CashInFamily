@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowLeft, ReceiptText } from "lucide-react";
+import { MainNavigation } from "../main-navigation";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
@@ -7,7 +6,7 @@ import { TransactionManager } from "./transaction-manager";
 import { createClient } from "@/lib/supabase/server";
 
 export default function TransactionsPage() {
-  return <Suspense fallback={<main className="min-h-screen" />}><TransactionsContent /></Suspense>;
+  return <Suspense fallback={<main className="min-h-screen p-6" role="status">Carregando lançamentos…</main>}><TransactionsContent /></Suspense>;
 }
 
 async function TransactionsContent() {
@@ -35,14 +34,15 @@ async function TransactionsContent() {
   const today = `${datePart("year")}-${datePart("month")}-${datePart("day")}`;
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
-      <Link className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" href="/"><ArrowLeft size={16} /> Voltar ao painel</Link>
-      <div className="mt-6 flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><ReceiptText size={22} /></div>
-      <p className="mt-6 text-sm font-medium text-[#71856e]">Movimentações da casa</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Lançamentos</h1>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Registre receitas e despesas manuais e acompanhe o histórico compartilhado.</p>
+    <div className="min-h-dvh bg-[#f5f8f7] text-[#103835] tabular-nums [overflow-wrap:anywhere] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#b65a14] [&_:is(input,select,button,summary,a)]:scroll-mb-32 [&_:is(input,select,button,summary,a)]:touch-manipulation">
+      <a href="#conteudo" className="sr-only focus:not-sr-only">Ir aos lançamentos</a>
+      <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-5 sm:px-8">
+        <h1 className="text-2xl font-bold tracking-tight">Lançamentos</h1>
+      </header>
+      <MainNavigation />
+      <main id="conteudo" className="mx-auto max-w-5xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-8 md:pb-12">
       {membersError || categoriesError || accountsError || transactionsError ? (
-        <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar os lançamentos. Confira se as migrações pendentes foram aplicadas ao Supabase.</p>
+        <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar os lançamentos. Atualize a página para tentar novamente.</p>
       ) : !members?.length ? (
         <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Ainda não há membros associados a esta casa.</p>
       ) : (
@@ -54,6 +54,7 @@ async function TransactionsContent() {
           transactions={(transactions ?? []) as Parameters<typeof TransactionManager>[0]["transactions"]}
         />
       )}
-    </main>
+      </main>
+    </div>
   );
 }

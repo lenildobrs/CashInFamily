@@ -19,6 +19,7 @@ export async function createInviteAction(state: CreateInviteState, formData: For
   const { data: membership, error: membershipError } = await supabase
     .from("household_members")
     .select("role")
+    .eq("user_id", data.claims.sub)
     .maybeSingle();
   if (membershipError || membership?.role !== "owner") {
     return { error: "Somente o responsável da casa pode gerar um convite." };
@@ -26,7 +27,7 @@ export async function createInviteAction(state: CreateInviteState, formData: For
 
   const { data: code, error } = await supabase.rpc("create_household_invite");
   if (error || typeof code !== "string" || !/^[0-9a-f]{64}$/.test(code)) {
-    return { error: "Não foi possível gerar o convite. Confira se as migrações estão aplicadas e se ainda há uma vaga na casa." };
+    return { error: "Não foi possível gerar o convite. Confira se a casa já tem dois membros. Se ainda houver uma vaga, tente novamente." };
   }
   return { code };
 }

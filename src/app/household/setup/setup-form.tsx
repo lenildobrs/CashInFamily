@@ -26,20 +26,20 @@ export function SetupForm() {
   }
 
   return (
-    <form action={action} className="mt-8 space-y-5" onSubmit={validateForm}>
-      <label className="block space-y-2 text-sm font-medium">
+    <form action={action} className="space-y-5" onSubmit={validateForm}>
+      <label className="block text-sm font-medium">
         Nome da casa
-        <input autoComplete="organization" className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" maxLength={80} name="householdName" placeholder="Ex.: Família Silva" required />
+        <input autoComplete="off" className="mt-2 h-12 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal placeholder:text-[#526b68]" maxLength={80} name="householdName" placeholder="Família Silva…" required />
       </label>
-      <label className="block space-y-2 text-sm font-medium">
+      <label className="block text-sm font-medium">
         Como devemos chamar você?
-        <input autoComplete="name" className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" maxLength={80} name="displayName" placeholder="Seu nome" required />
+        <input autoComplete="name" className="mt-2 h-12 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal placeholder:text-[#526b68]" maxLength={80} name="displayName" placeholder="Seu nome…" required />
       </label>
-      {clientError || state.error ? <p aria-live="polite" className="text-sm text-destructive">{clientError || state.error}</p> : null}
-      <button className="h-11 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60" disabled={pending} type="submit">
+      {clientError || state.error ? <p role="alert" className="rounded-xl bg-[#ffebe4] p-3 text-sm text-[#8e321c]">{clientError || state.error}</p> : null}
+      <button className="min-h-12 w-full cursor-pointer rounded-xl bg-[#006554] px-4 font-semibold text-white hover:bg-[#064e46] disabled:cursor-wait disabled:opacity-60" disabled={pending} type="submit">
         {pending ? "Criando…" : "Criar casa"}
       </button>
-      <p className="text-center text-xs leading-5 text-muted-foreground">A casa será privada e só poderá ser acessada pelos membros convidados.</p>
+      <p className="text-sm leading-5 text-[#476460]">Já recebeu um convite? Abra o link recebido para entrar na casa existente.</p>
     </form>
   );
 }

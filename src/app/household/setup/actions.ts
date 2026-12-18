@@ -31,6 +31,7 @@ export async function createHouseholdAction(
   const { data: existingMembership, error: membershipError } = await supabase
     .from("household_members")
     .select("id")
+    .limit(1)
     .maybeSingle();
 
   if (membershipError) return { error: "Não foi possível verificar sua casa. Tente novamente." };

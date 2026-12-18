@@ -1,14 +1,12 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import Link from "next/link";
-import { ArrowLeft, Tags } from "lucide-react";
+import { MainNavigation } from "../main-navigation";
 
 import { CategoryManager } from "./category-manager";
 import { createClient } from "@/lib/supabase/server";
-import { categoryIcons } from "@/lib/validation/category";
 
 export default function CategoriesPage() {
-  return <Suspense fallback={<main className="min-h-screen" />}><CategoriesContent /></Suspense>;
+  return <Suspense fallback={<main role="status" className="min-h-screen p-6">Carregando categorias…</main>}><CategoriesContent /></Suspense>;
 }
 
 async function CategoriesContent() {
@@ -26,13 +24,22 @@ async function CategoriesContent() {
     .order("name");
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
-      <Link className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" href="/"><ArrowLeft size={16} /> Voltar ao painel</Link>
-      <div className="mt-6 flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Tags size={22} /></div>
-      <p className="mt-6 text-sm font-medium text-[#71856e]">Organização</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Categorias</h1>
-      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Personalize as categorias compartilhadas da casa. As categorias padrão podem ser renomeadas e ter cor e ícone alterados.</p>
-      {error ? <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar as categorias. Confira se as migrações foram aplicadas ao Supabase.</p> : <CategoryManager categories={(categories ?? []) as Array<{ id: string; name: string; kind: "income" | "expense"; color: string; icon: (typeof categoryIcons)[number]; is_default: boolean; updated_at: string }>} />}
-    </main>
+    <div className="min-h-dvh bg-[#f5f8f7] text-[#103835] [overflow-wrap:anywhere] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#b65a14] [&_:is(input,select,button,summary,a)]:scroll-mb-32 [&_:is(input,select,button,summary,a)]:touch-manipulation">
+      <a href="#categorias" className="sr-only focus:not-sr-only">Ir às categorias</a>
+      <header className="mx-auto max-w-5xl px-4 py-5 sm:px-8">
+        <h1 className="text-2xl font-bold tracking-tight">Categorias</h1>
+      </header>
+      <MainNavigation current="/categories" />
+      <main id="categorias" className="mx-auto max-w-5xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-8 md:pb-12">
+        {error ? (
+          <form action="/categories" className="rounded-2xl bg-white p-5">
+            Não foi possível carregar as categorias.{" "}
+            <button type="submit" className="min-h-11 font-semibold underline hover:text-[#006554]">Tentar novamente</button>
+          </form>
+        ) : (
+          <CategoryManager categories={(categories ?? []) as Parameters<typeof CategoryManager>[0]["categories"]} />
+        )}
+      </main>
+    </div>
   );
 }
