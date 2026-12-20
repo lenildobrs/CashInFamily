@@ -23,13 +23,13 @@ async function AccountsContent() {
   ]);
 
   return (
-    <div className="min-h-dvh bg-[#f5f8f7] text-[#103835] tabular-nums [overflow-wrap:anywhere] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#b65a14] [&_:is(input,select,button,summary,a)]:scroll-mb-32 [&_:is(input,select,button,summary,a)]:touch-manipulation">
+    <div className="mx-auto min-h-dvh w-full max-w-[390px] bg-[#eef1e9] text-[#17251d] tabular-nums [overflow-wrap:anywhere] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#8bac35] [&_:is(input,select,button,summary,a)]:scroll-mb-32 [&_:is(input,select,button,summary,a)]:touch-manipulation">
       <a href="#contas" className="sr-only focus:not-sr-only">Ir às contas</a>
-      <header className="mx-auto max-w-5xl px-4 py-5 sm:px-8">
+      <header className="px-5 py-5">
         <h1 className="text-2xl font-bold tracking-tight">Contas</h1>
       </header>
       <MainNavigation current="/accounts" />
-      <main id="contas" className="mx-auto max-w-5xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-8 md:pb-12">
+      <main id="contas" className="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
       {membersError || accountsError || count !== accounts?.length ? (
         <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar todas as contas. Atualize a página para tentar novamente.</p>
       ) : !members?.length ? (

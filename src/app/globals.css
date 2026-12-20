@@ -2,14 +2,54 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter-variable.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Gravity Normal";
+  src: url("/fonts/gravity-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Gravity Extended";
+  src: url("/fonts/gravity-extended.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Gravity Condensed";
+  src: url("/fonts/gravity-condensed.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Gravity Compressed";
+  src: url("/fonts/gravity-compressed.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: Arial, Helvetica, sans-serif;
+  --font-sans: "Inter", Arial, sans-serif;
   --font-mono: "SFMono-Regular", Consolas, monospace;
-  --font-heading: var(--font-sans);
+  --font-heading: "Gravity Extended", "Inter", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -50,18 +90,18 @@
 
 :root {
   color-scheme: light;
-  --background: #f7f8f4;
-  --foreground: #29352c;
+  --background: #f4f7f3;
+  --foreground: #173e33;
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: #526b55;
+  --primary: #0b6654;
   --primary-foreground: #ffffff;
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: #6b756d;
+  --muted-foreground: #526b5f;
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -73,7 +113,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -124,9 +164,29 @@
   }
   body {
     @apply bg-background text-foreground;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: "Inter", Arial, sans-serif;
   }
   html {
     @apply font-sans;
   }
+  h1 {
+    font-family: "Gravity Extended", "Inter", sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.035em;
+  }
+  h2,
+  h3 {
+    font-family: "Gravity Normal", "Inter", sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+  }
+}
+
+[data-financial-value] {
+  font-family: "Gravity Compressed", "Inter", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-brand] {
+  font-family: "Gravity Extended", "Inter", sans-serif;
 }

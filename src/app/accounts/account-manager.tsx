@@ -54,7 +54,7 @@ export function AccountManager({ accounts, members }: { accounts: Account[]; mem
             <h2>Saldo das contas ativas</h2>
             <Landmark aria-hidden="true" size={22} />
           </div>
-          <p className="mt-2 text-[clamp(1.65rem,8vw,3.5rem)] font-semibold leading-tight tracking-tight">
+          <p data-financial-value className="mt-2 text-[clamp(1.65rem,8vw,3.5rem)] font-semibold leading-tight tracking-tight">
             {activeAccounts.length ? formatCents(total) : "Nenhuma conta ativa"}
           </p>
           <details className="group mt-4 border-t border-white/25 pt-2">
@@ -144,7 +144,7 @@ function AccountCard({ account, members }: { account: Account; members: Househol
     <article className="rounded-2xl border border-[#d8e4e1] bg-white px-4 pt-4 pb-2 sm:px-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="text-lg font-semibold">{account.nickname}</h3>
-        <p className={`text-xl font-bold tracking-tight ${toCents(account.current_balance) < 0 ? "text-[#a43f26]" : ""}`}>
+        <p data-financial-value className={`text-xl font-bold tracking-tight ${toCents(account.current_balance) < 0 ? "text-[#a43f26]" : ""}`}>
           {formatCents(toCents(account.current_balance))}
         </p>
       </div>

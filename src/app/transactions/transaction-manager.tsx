@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownLeft, ArrowUpRight, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Delete, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { transactionCreateSchema, transactionUpdateSchema } from "@/lib/validation/transaction";
 import { createTransactionAction, deleteTransactionAction, updateTransactionAction, type TransactionActionState } from "./actions";
@@ -106,7 +106,7 @@ export function TransactionManager({
                       {account ? <><span>·</span><span>{account.nickname}</span></> : null}
                     </div>
                   </div>
-                  <p className={`max-w-[45%] text-right font-semibold ${isIncome ? "text-[#006554]" : "text-[#a43f26]"}`}>{isIncome ? "+" : "−"}{formatCurrency(transaction.amount)}</p>
+                  <p data-financial-value className={`max-w-[45%] text-right font-semibold ${isIncome ? "text-[#006554]" : "text-[#a43f26]"}`}>{isIncome ? "+" : "−"}{formatCurrency(transaction.amount)}</p>
                   </div>
                   <div className="mt-1 grid grid-cols-[1fr_auto] items-start gap-x-2 has-[details[open]]:grid-cols-1">
                     <details className="min-w-0">
@@ -145,6 +145,7 @@ function CreateTransactionForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [kind, setKind] = useState<TransactionKind>("expense");
   const [categoryId, setCategoryId] = useState(categories.find((category) => category.kind === "expense")?.id ?? "");
+  const [amount, setAmount] = useState("");
   const [clientError, setClientError] = useState("");
   const [state, action, pending] = useActionState(createTransactionAction, initialState);
   const availableCategories = categories.filter((category) => category.kind === kind);
@@ -166,39 +167,43 @@ function CreateTransactionForm({
   }
 
   return (
-    <section id="novo" tabIndex={-1} className="scroll-mt-5 overflow-hidden rounded-3xl border border-[#d8e4e1] bg-white">
-      <form action={action} className="grid gap-3 p-4 sm:grid-cols-2" onSubmit={validate} ref={formRef}>
-        <div className="-mx-4 -mt-4 bg-[#063e3b] p-4 text-white sm:col-span-2">
-          <h2 className="text-lg font-semibold">Novo lançamento</h2>
-          <fieldset className="my-3 flex rounded-xl bg-[#174f4c] p-1">
-            <legend className="sr-only">Tipo de lançamento</legend>
-            {(["expense", "income"] as const).map((option) => (
-              <label key={option} className="flex min-h-11 flex-1 cursor-pointer items-center justify-center rounded-lg text-sm font-semibold hover:bg-white/10 has-checked:bg-white has-checked:text-[#063e3b] has-focus-visible:outline-2 has-focus-visible:outline-[#8bf0ca]">
-                <input className="sr-only" type="radio" name="kind" value={option} checked={kind === option}
-                  onChange={() => {
-                    setKind(option);
-                    setCategoryId(categories.find((category) => category.kind === option)?.id ?? "");
-                  }} />
-                {option === "expense" ? "Despesa" : "Receita"}
-              </label>
-            ))}
-          </fieldset>
-          <label className="block text-sm text-[#c7e6dc]">Valor em reais
-            <span className="mt-1 flex items-center gap-2 text-3xl font-semibold text-white">
-              <span className="shrink-0 whitespace-nowrap">R$</span>
-              <input autoComplete="off" className="h-12 w-full border-b border-[#8bf0ca] bg-transparent placeholder:text-[#c7e6dc]" inputMode="decimal" name="amount" placeholder="0,00" required />
-            </span>
+    <section id="novo" tabIndex={-1} className="scroll-mt-5 rounded-[1.7rem] bg-[#e1e7de]">
+      <form action={action} className="grid gap-3 p-3" onSubmit={validate} ref={formRef}>
+        <div className="rounded-[1.45rem] bg-white p-4">
+          <div className="flex items-center justify-between gap-2">
+            <fieldset className="flex gap-1 rounded-full bg-[#eef1eb] p-1">
+              <legend className="sr-only">Tipo de lançamento</legend>
+              {(["expense", "income"] as const).map((option) => (
+                <label key={option} className="flex min-h-9 cursor-pointer items-center rounded-full px-3 text-xs font-semibold text-[#68746b] has-checked:bg-[#c9ef61] has-checked:text-[#17251d]">
+                  <input className="sr-only" type="radio" name="kind" value={option} checked={kind === option} onChange={() => { setKind(option); setCategoryId(categories.find((category) => category.kind === option)?.id ?? ""); }} />
+                  {option === "expense" ? "Despesa" : "Receita"}
+                </label>
+              ))}
+            </fieldset>
+            <span className="text-xs font-medium text-[#68746b]">Valor</span>
+          </div>
+          <label className="mt-3 flex items-center gap-3 text-3xl font-semibold">
+            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#10251c] text-sm text-[#c9ef61]">R$</span>
+            <input autoComplete="off" aria-label="Valor em reais" className="h-12 w-full min-w-0 bg-transparent text-3xl font-semibold tracking-tight placeholder:text-[#bdc5bb]" inputMode="decimal" name="amount" placeholder="0,00" required value={amount} onChange={(event) => setAmount(event.target.value)} />
           </label>
+          <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+            {availableCategories.map((category) => <button key={category.id} aria-pressed={categoryId === category.id} className="min-h-9 shrink-0 rounded-full bg-[#eef1eb] px-3 text-xs font-semibold aria-pressed:bg-[#c9ef61]" onClick={() => setCategoryId(category.id)} type="button">{category.name}</button>)}
+            <input name="categoryId" type="hidden" value={categoryId} />
+          </div>
         </div>
-        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Descrição<input className="h-11 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal text-[#103835] placeholder:text-[#526b68]" maxLength={160} name="description" placeholder="Compra no mercado…" required /></label>
-        <label className="space-y-1.5 text-sm font-medium">Data<input className="h-11 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal text-[#103835]" defaultValue={today} name="transactionDate" required type="date" /></label>
-        <label className="space-y-1.5 text-sm font-medium">Categoria<select className="h-11 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal text-[#103835]" name="categoryId" onChange={(event) => setCategoryId(event.target.value)} required value={categoryId}><option disabled value="">Selecione</option>{availableCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-        <label className="space-y-1.5 text-sm font-medium">Conta<select className="h-11 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal text-[#103835]" defaultValue="" name="accountId"><option value="">Sem vínculo com conta</option>{accounts.filter((account) => account.is_active !== false).map((account) => <option key={account.id} value={account.id}>{account.nickname} · {account.bank_name}</option>)}</select></label>
-        <label className="space-y-1.5 text-sm font-medium sm:col-span-2">Responsável<select className="h-11 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal text-[#103835]" defaultValue="" name="responsibleMemberId"><option value="">Casal</option>{members.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}</select></label>
-        {clientError || state.error ? <p aria-live="polite" className="text-sm text-destructive sm:col-span-2">{clientError || state.error}</p> : null}
-        {state.success && !clientError && !pending && <p role="status" className="text-sm text-[#006554] sm:col-span-2">Lançamento salvo.</p>}
-        <button className="h-11 rounded-xl bg-[#006554] hover:bg-[#064e46] px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60 sm:col-span-2" disabled={pending || !availableCategories.length} type="submit">{pending ? "Salvando…" : "Salvar lançamento"}</button>
-        {!availableCategories.length ? <p className="text-sm text-[#476460] sm:col-span-2"><Link href="/categories" className="font-semibold underline hover:text-[#006554]">Cadastre uma categoria</Link> de {kind === "expense" ? "despesa" : "receita"} para salvar.</p> : null}
+        <div className="rounded-[1.45rem] bg-white px-4 py-2">
+          <label className="flex min-h-12 items-center justify-between gap-3 border-b border-[#e8ebe5] text-xs text-[#758076]">Descrição<input className="min-w-0 flex-1 bg-transparent py-2 text-right text-sm font-semibold text-[#17251d] placeholder:text-[#a1aaa1]" maxLength={160} name="description" placeholder="Ex.: Compra no mercado" required /></label>
+          <label className="flex min-h-12 items-center justify-between gap-3 border-b border-[#e8ebe5] text-xs text-[#758076]">Data<input className="min-w-0 bg-transparent py-2 text-right text-sm font-semibold text-[#17251d]" defaultValue={today} name="transactionDate" required type="date" /></label>
+          <label className="flex min-h-12 items-center justify-between gap-3 border-b border-[#e8ebe5] text-xs text-[#758076]">Conta<select className="min-w-0 max-w-[65%] bg-transparent py-2 text-right text-sm font-semibold text-[#17251d]" defaultValue="" name="accountId"><option value="">Sem vínculo com conta</option>{accounts.filter((account) => account.is_active !== false).map((account) => <option key={account.id} value={account.id}>{account.nickname} · {account.bank_name}</option>)}</select></label>
+          <label className="flex min-h-12 items-center justify-between gap-3 text-xs text-[#758076]">Responsável<select className="min-w-0 max-w-[65%] bg-transparent py-2 text-right text-sm font-semibold text-[#17251d]" defaultValue="" name="responsibleMemberId"><option value="">Casal</option>{members.map((member) => <option key={member.id} value={member.id}>{member.display_name}</option>)}</select></label>
+        </div>
+        <div aria-label="Teclado numérico" className="grid grid-cols-3 gap-2 rounded-[1.4rem] bg-white p-3">
+          {["1", "2", "3", "4", "5", "6", "7", "8", "9", ",", "0", "delete"].map((key) => <button key={key} aria-label={key === "delete" ? "Apagar último dígito" : key} className="grid h-12 place-items-center rounded-xl bg-[#f0f2ed] text-lg font-semibold active:bg-[#dce3d9]" onClick={() => setAmount((current) => key === "delete" ? current.slice(0, -1) : key === "," ? current.includes(",") ? current : `${current},` : `${current}${key}`)} type="button">{key === "delete" ? <Delete aria-hidden="true" size={19} /> : key}</button>)}
+        </div>
+        {clientError || state.error ? <p aria-live="polite" className="px-1 text-sm text-[#a43f26]">{clientError || state.error}</p> : null}
+        {state.success && !clientError && !pending && <p role="status" className="px-1 text-sm font-medium text-[#28683e]">Lançamento salvo.</p>}
+        <button className="h-12 rounded-full bg-[#10251c] px-4 text-sm font-bold text-white transition hover:bg-[#193729] disabled:opacity-60" disabled={pending || !availableCategories.length} type="submit">{pending ? "Salvando…" : "Salvar lançamento"}</button>
+        {!availableCategories.length ? <p className="px-1 text-sm text-[#526054]"><Link href="/categories" className="font-semibold underline">Cadastre uma categoria</Link> de {kind === "expense" ? "despesa" : "receita"} para salvar.</p> : null}
       </form>
     </section>
   );

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
-export const viewport: Viewport = { themeColor: "#063e3b" };
+export const viewport: Viewport = { themeColor: "#073e38" };
 
 export const metadata: Metadata = {
   applicationName: "Finanças a Dois",

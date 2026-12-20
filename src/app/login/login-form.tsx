@@ -77,7 +77,7 @@ export function LoginForm({ inviteError, nextPath }: { inviteError: boolean; nex
         </div>
       </div>
       {clientError || state.error ? <p role="alert" className="rounded-xl bg-[#ffebe4] p-3 text-sm text-[#8e321c]">{clientError || state.error}</p> : null}
-      <button className="min-h-12 w-full cursor-pointer rounded-xl bg-[#006554] px-4 text-base font-semibold text-white hover:bg-[#064e46] disabled:cursor-wait disabled:opacity-60" disabled={pending} type="submit">
+      <button className="min-h-12 w-full cursor-pointer rounded-xl bg-[#b9df61] px-4 text-base font-semibold text-[#173e33] hover:bg-[#c9eb77] disabled:cursor-wait disabled:opacity-60" disabled={pending} type="submit">
         {pending ? "Entrando…" : "Entrar"}
       </button>
       <p className="flex items-center justify-center gap-2 text-center text-sm text-[#476460]">

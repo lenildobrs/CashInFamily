@@ -1,24 +1,28 @@
-import { House, Plus, ReceiptText, Tags, Wallet } from "lucide-react";
+import { ChartNoAxesColumn, House, Plus, Tags, Wallet } from "lucide-react";
 import Link from "next/link";
 
-export function MainNavigation({ current }: { current?: "/" | "/accounts" | "/categories" }) {
+export function MainNavigation({ current }: { current?: "/" | "/accounts" | "/categories" | "/analytics" }) {
   const navigation = [
-    { href: "/", label: "Painel", icon: House },
-    { href: "/transactions#historico", label: "Histórico", icon: ReceiptText },
-    { href: "/transactions#novo", label: "Adicionar", icon: Plus },
+    { href: "/", label: "Início", icon: House },
+    { href: "/analytics", label: "Análise", icon: ChartNoAxesColumn },
     { href: "/accounts", label: "Contas", icon: Wallet },
     { href: "/categories", label: "Categorias", icon: Tags },
   ];
 
   return (
-    <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-10 grid grid-cols-5 items-center border-t border-[#d8e4e1] bg-white pb-[calc(.5rem+env(safe-area-inset-bottom))] pt-2 md:static md:mx-auto md:max-w-5xl md:border-0 md:bg-transparent md:px-8 md:pb-6">
-      {navigation.map(({ href, label, icon: Icon }) => (
-        <Link key={href} href={href} aria-current={href === current ? "page" : undefined}
-          className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-center text-[.6875rem] font-medium text-[#476460] hover:bg-[#e2efeb] aria-[current=page]:font-bold aria-[current=page]:text-[#006554] md:flex-row md:gap-2 md:text-sm">
-          <Icon aria-hidden="true" className={Icon === Plus ? "size-11 rounded-full bg-[#006554] p-2.5 text-white" : "size-5"} />
-          {label}
-        </Link>
-      ))}
-    </nav>
+    <>
+      <nav aria-label="Navegação principal" className="fixed bottom-[max(1.1rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full border border-white/15 bg-[#30443d]/90 p-1.5 text-white shadow-[0_12px_35px_rgba(0,0,0,.28)] backdrop-blur-xl">
+        {navigation.map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} aria-current={href === current ? "page" : undefined} aria-label={label}
+            className="grid size-12 place-items-center rounded-full text-white/75 transition hover:bg-white/10 aria-[current=page]:bg-[#c9ef61] aria-[current=page]:text-[#10251c]">
+            <Icon aria-hidden="true" size={21} strokeWidth={1.8} />
+          </Link>
+        ))}
+      </nav>
+      <Link href="/transactions#novo" aria-label="Adicionar lançamento"
+        className="fixed bottom-[max(5.3rem,calc(env(safe-area-inset-bottom)+4.2rem))] left-[calc(50%+8.8rem)] z-30 grid size-14 -translate-x-1/2 place-items-center rounded-full bg-[#c9ef61] text-[#10251c] shadow-[0_8px_24px_rgba(0,0,0,.28)] transition hover:bg-[#d9fa7a]">
+        <Plus aria-hidden="true" size={25} />
+      </Link>
+    </>
   );
 }

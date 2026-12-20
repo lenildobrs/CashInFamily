@@ -1,6 +1,7 @@
-import { MainNavigation } from "../main-navigation";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import Link from "next/link";
+import { ArrowLeft, Ellipsis } from "lucide-react";
 
 import { TransactionManager } from "./transaction-manager";
 import { createClient } from "@/lib/supabase/server";
@@ -34,13 +35,14 @@ async function TransactionsContent() {
   const today = `${datePart("year")}-${datePart("month")}-${datePart("day")}`;
 
   return (
-    <div className="min-h-dvh bg-[#f5f8f7] text-[#103835] tabular-nums [overflow-wrap:anywhere] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#b65a14] [&_:is(input,select,button,summary,a)]:scroll-mb-32 [&_:is(input,select,button,summary,a)]:touch-manipulation">
+    <div className="mx-auto min-h-dvh w-full max-w-[390px] bg-[#e1e7de] text-[#17251d] tabular-nums [overflow-wrap:anywhere] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#8bac35] [&_:is(input,select,button,summary,a)]:scroll-mb-32 [&_:is(input,select,button,summary,a)]:touch-manipulation">
       <a href="#conteudo" className="sr-only focus:not-sr-only">Ir aos lançamentos</a>
-      <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-5 sm:px-8">
-        <h1 className="text-2xl font-bold tracking-tight">Lançamentos</h1>
+      <header className="flex items-center justify-between px-5 pb-4 pt-6">
+        <Link href="/" aria-label="Voltar ao painel" className="grid size-11 place-items-center rounded-full bg-white text-[#17251d]"><ArrowLeft size={20} /></Link>
+        <h1 className="text-lg font-semibold tracking-tight">Novo lançamento</h1>
+        <button type="button" aria-label="Mais opções" className="grid size-11 place-items-center rounded-full bg-white text-[#17251d]"><Ellipsis size={21} /></button>
       </header>
-      <MainNavigation />
-      <main id="conteudo" className="mx-auto max-w-5xl px-4 pb-[calc(8rem+env(safe-area-inset-bottom))] sm:px-8 md:pb-12">
+      <main id="conteudo" className="px-4 pb-[calc(2rem+env(safe-area-inset-bottom))]">
       {membersError || categoriesError || accountsError || transactionsError ? (
         <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar os lançamentos. Atualize a página para tentar novamente.</p>
       ) : !members?.length ? (
