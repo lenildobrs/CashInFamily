@@ -1,14 +1,13 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { AuthShell } from "../auth-shell";
 
 import { LoginForm } from "./login-form";
-import { InstallApp } from "../install-app";
+import { WelcomeArt } from "@/components/welcome-art";
 import { createClient } from "@/lib/supabase/server";
 import { getContinuationPath } from "@/lib/auth/continuation";
 
 export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; invite?: string; error?: string }> }) {
-  return <Suspense fallback={<main className="min-h-dvh p-6" role="status">Carregando…</main>}><LoginContent searchParams={searchParams} /></Suspense>;
+  return <Suspense fallback={<main className="min-h-dvh bg-background" />}><LoginContent searchParams={searchParams} /></Suspense>;
 }
 
 async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: string; invite?: string; error?: string }> }) {
@@ -24,14 +23,24 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: s
   }
 
   return (
-    <AuthShell
-      title="Acesse sua conta"
-      description="Entre com o e-mail e a senha da sua conta familiar."
-    >
-      <LoginForm inviteError={params.invite === "invalid" || params.error === "access_denied"} nextPath={nextPath} />
-      {nextPath === "/" && <InstallApp />}
-    </AuthShell>
+    <main className="grid min-h-dvh md:grid-cols-2">
+      <section className="hidden flex-col justify-between bg-lime p-12 text-ink md:flex">
+        <span className="text-2xl font-extrabold tracking-tight">FinHome</span>
+        <WelcomeArt className="mx-auto w-full max-w-md" />
+        <p className="font-display text-6xl leading-none xl:text-7xl">O dinheiro<br />de vocês dois,<br />em um só lugar</p>
+      </section>
+      <section className="flex items-center justify-center px-5 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+        <div className="w-full max-w-md">
+          <div className="md:hidden">
+            <span className="text-xl font-extrabold tracking-tight">FinHome</span>
+            <WelcomeArt className="mx-auto mt-2 w-60" />
+            <p className="font-display text-center text-4xl leading-none">O dinheiro de vocês dois,<br />em um só lugar</p>
+          </div>
+          <h1 className="mt-8 text-3xl font-extrabold tracking-tight md:mt-0">Bem-vindo de volta</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Finanças a Dois, só para vocês.</p>
+          <LoginForm inviteError={params.invite === "invalid" || params.error === "access_denied"} nextPath={nextPath} />
+        </div>
+      </section>
+    </main>
   );
 }
-
-

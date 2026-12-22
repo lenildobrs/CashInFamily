@@ -1,17 +1,16 @@
-import { MonthInsights, totals } from "./month-insights";
-import { formatCents, toCents } from "@/lib/account-money";
-import { UserPlus, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronRight, Percent, Plus, Tags, UserPlus, Wallet } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 
-import { MainNavigation } from "./main-navigation";
-import { InstallApp } from "./install-app";
+import { AppShell } from "@/components/app-shell";
+import { ContentSkeleton } from "@/components/content-skeleton";
 import { SessionActions } from "@/app/session-actions";
+import { buttonVariants } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
 
 export default function Home() {
-  return <Suspense fallback={<main className="min-h-screen p-6" role="status">Carregando painel…</main>}><HomeContent /></Suspense>;
+  return <AppShell><Suspense fallback={<ContentSkeleton />}><HomeContent /></Suspense></AppShell>;
 }
 
 async function HomeContent() {
@@ -23,184 +22,136 @@ async function HomeContent() {
   const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (assurance?.currentLevel !== "aal2") redirect("/mfa");
 
-  const { data: members, error: membershipError } = await supabase
-    .from("household_members")
-    .select("id, role, user_id, display_name");
-  const membership = members?.find((member) => member.user_id === claims.sub);
-  if (membershipError || !members || !membership) redirect("/household/setup");
-
-  const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza", year: "numeric", month: "2-digit" }).formatToParts(new Date());
   const year = dateParts.find((part) => part.type === "year")?.value ?? "2026";
   const month = dateParts.find((part) => part.type === "month")?.value ?? "01";
   const monthStart = `${year}-${month}-01`;
   const nextMonthStart = new Date(Date.UTC(Number(year), Number(month), 1)).toISOString().slice(0, 10);
-  const previousStart = new Date(Date.UTC(Number(year), Number(month) - 2, 1)).toISOString().slice(0, 10);
-  const day = Number(dateParts.find((part) => part.type === "day")?.value);
-  const days = Math.min(day, new Date(Date.UTC(Number(year), Number(month) - 1, 0)).getUTCDate());
-  const previousEnd = previousStart.slice(0, 8) + String(days).padStart(2, "0");
-  const [entriesResult, accountsResult, priorResult, categoriesResult] = await Promise.all([
-    supabase.from("transactions").select("id, kind, amount, description, transaction_date, category_id, responsible_member_id", { count: "exact" })
-      .gte("transaction_date", monthStart).lt("transaction_date", nextMonthStart)
-      .order("transaction_date", { ascending: false }).order("created_at", { ascending: false }),
-    supabase.from("accounts").select("id, owner_member_id, nickname, bank_name, current_balance, balance_updated_at", { count: "exact" }).eq("is_active", true).order("nickname"),
-    supabase.from("transactions").select("kind, amount, transaction_date", { count: "exact" })
-      .gte("transaction_date", previousStart).lte("transaction_date", previousEnd),
-    supabase.from("categories").select("id, name", { count: "exact" }).eq("kind", "expense"),
+  const [{ data: membership, error: membershipError }, { data: monthTransactions, error: transactionsError }, { data: accounts, error: accountsError }, { data: recent }] = await Promise.all([
+    supabase.from("household_members").select("id, role, household_id, display_name").eq("user_id", claims.sub).maybeSingle(),
+    supabase.from("transactions").select("kind, amount").gte("transaction_date", monthStart).lt("transaction_date", nextMonthStart),
+    supabase.from("accounts").select("current_balance").eq("is_active", true),
+    supabase.from("transactions").select("id, kind, amount, transaction_date, description").order("transaction_date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
   ]);
-  const monthTransactions = entriesResult.data;
-  const accounts = accountsResult.data;
-  const transactionsError = entriesResult.error || entriesResult.count !== monthTransactions?.length;
-  const accountsError = accountsResult.error || accountsResult.count !== accounts?.length;
+  if (membershipError || !membership) redirect("/household/setup");
+  const transactionTotals = (monthTransactions ?? []).reduce((totals, transaction) => {
+    const amountInCents = toCents(transaction.amount);
+    if (transaction.kind === "income") totals.income += amountInCents;
+    else totals.expenses += amountInCents;
+    return totals;
+  }, { income: BigInt(0), expenses: BigInt(0) });
   const accountBalance = (accounts ?? []).reduce((sum, account) => sum + toCents(account.current_balance), BigInt(0));
   const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Fortaleza" }).format(new Date(`${monthStart}T12:00:00-03:00`));
-  const { income, expenses, net } = totals(monthTransactions ?? []);
-  const hasEntries = !transactionsError && !!monthTransactions?.length;
-  const ratio = income > 0
-    ? Number((expenses * BigInt(10000) + income / BigInt(2)) / income) / 100
-    : null;
-  const dateLabel = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" });
+  const hour = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Fortaleza" }).format(new Date()));
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  const firstName = String(membership.display_name ?? "").trim().split(/\s+/)[0];
+  const leftover = transactionTotals.income - transactionTotals.expenses;
+  const committed = transactionTotals.income > BigInt(0)
+    ? `${(Number(transactionTotals.expenses * BigInt(10000) / transactionTotals.income) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+    : "0,00%";
+  const failed = Boolean(transactionsError);
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[390px] bg-[#0c211a] text-white tabular-nums [overflow-wrap:anywhere] [&_:is(a,button,summary)]:touch-manipulation [&_:is(a,button,summary)]:scroll-mb-32 [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#c9ef61]">
-      <a href="#resumo" className="sr-only focus:not-sr-only">Ir ao resumo</a>
-      <header className="flex items-center justify-between px-6 pt-7 [&_button]:min-h-11">
-        <p data-brand className="text-lg font-bold tracking-tight">Finanças a Dois<span className="ml-1 text-[#c9ef61]">•</span></p>
-        <SessionActions />
+    <div className="flex flex-col gap-6">
+      <header className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm text-muted-foreground">{firstName ? `Oi, ${firstName}` : "Oi"}</p>
+          <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">{greeting}</h1>
+        </div>
+        <div className="flex items-center gap-3">
+          <Link className={`${buttonVariants()} hidden md:inline-flex`} href="/transactions"><Plus size={18} strokeWidth={2.4} aria-hidden="true" /> Lançar gasto</Link>
+          <div className="md:hidden"><SessionActions /></div>
+        </div>
       </header>
-      <MainNavigation current="/" />
-      <main id="resumo" className="pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
-        <section className="relative isolate overflow-hidden px-6 pb-8 pt-8">
-          <svg aria-hidden="true" className="absolute -right-24 top-0 -z-10 h-full w-[130%] opacity-[.13]" viewBox="0 0 440 320" fill="none">
-            <path d="M-20 256C54 226 79 180 140 201s65 38 118-16 83-98 206-112" stroke="#d9fa7a" strokeWidth="2" />
-            <path d="M-20 276C54 246 79 200 140 221s65 38 118-16 83-98 206-112" stroke="#d9fa7a" strokeWidth="2" />
-          </svg>
-          <h1 className="text-center text-[.68rem] font-bold tracking-[.24em] text-[#c4d1c7]">SALDO DOS DOIS</h1>
-          {accountsError ? (
-            <form action="/" className="mt-5 text-center text-sm">
-              Não foi possível carregar todas as contas.{" "}
-              <button className="min-h-11 cursor-pointer underline hover:text-teal-100" type="submit">Tentar novamente</button>
-            </form>
-          ) : accounts?.length ? (
-            <p data-financial-value className="mt-2 text-center text-[clamp(3rem,13vw,4.3rem)] font-normal leading-none tracking-[-.07em]">{formatCents(accountBalance)}</p>
-          ) : (
-            <p className="mt-3 text-center text-2xl font-semibold">Nenhuma conta ativa</p>
-          )}
-          <p className="mt-2 text-center text-sm text-[#c2cec4]">{net >= 0 ? `${formatCents(net)} sobraram em ${monthLabel}` : `${formatCents(-net)} de déficit em ${monthLabel}`}</p>
-          <div className="mt-9">
-            <div className="flex items-end justify-between gap-3">
-              <h2 className="text-sm font-medium">Renda comprometida</h2>
-              <span className="text-3xl font-light">{ratio === null ? "—" : `${ratio.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}%`}</span>
-            </div>
-            <div aria-hidden="true" className="mt-2 h-[3px] overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-[#c9ef61]" style={{ width: `${Math.min(100, ratio ?? 0)}%` }} /></div>
-            <p className="mt-2 text-xs text-[#b5c4b8]">{formatCents(expenses)} em despesas neste mês</p>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        <section aria-label="Saldo total" className="flex min-h-48 flex-col rounded-[2rem] bg-lime p-6 text-ink lg:col-span-7 md:min-h-56 md:p-8">
+          <div className="flex items-center justify-between gap-3 text-sm font-semibold">
+            <span>Saldo das contas</span>
+            <span className="rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-extrabold tracking-wide">{(accounts ?? []).length} {(accounts ?? []).length === 1 ? "conta ativa" : "contas ativas"}</span>
           </div>
-          <section aria-labelledby="meta-carro" className="mt-7 rounded-[1.35rem] border border-white/10 bg-white/[.06] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 id="meta-carro" className="text-sm font-medium">Entrada do carro</h2>
-              <span className="text-2xl font-light text-[#c9ef61]">—</span>
-            </div>
-            <div aria-hidden="true" className="mt-3 h-[3px] rounded-full bg-white/15" />
-            <p className="mt-2 text-xs text-[#b5c4b8]">A meta ainda não foi cadastrada.</p>
-          </section>
+          <p className="mt-auto pt-8 text-4xl font-extrabold tracking-tight md:text-6xl">{accountsError ? "—" : formatCents(accountBalance)}</p>
         </section>
-        <section className="rounded-t-[2rem] bg-[#eef1e9] px-5 pb-6 pt-6 text-[#17251d]">
-          {!accountsError && !accounts?.length ? (
-            <div className="mb-4 flex items-center gap-3 rounded-[1.4rem] bg-white p-4 shadow-sm">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-[#e5f0d0] text-[#3d672e]"><Wallet aria-hidden="true" size={20} /></span>
-              <div className="min-w-0 flex-1"><p className="font-semibold">Cadastre as contas do casal</p><p className="mt-0.5 text-xs text-[#6c756c]">Veja o saldo consolidado por aqui.</p></div>
-              <Link href="/accounts" className="rounded-full bg-[#10251c] px-3 py-2 text-xs font-semibold text-white">Adicionar</Link>
-            </div>
-          ) : null}
-          {!accountsError && !!accounts?.length && (
-            <section aria-labelledby="contas-resumo" className="mb-4 rounded-[1.4rem] bg-white px-4 py-3 shadow-sm">
-              <div className="flex items-center justify-between gap-3"><h2 id="contas-resumo" className="font-semibold">Contas do casal</h2><Link href="/accounts" className="text-xs font-semibold text-[#607266]">Ver tudo</Link></div>
-              <ul className="mt-2 divide-y divide-[#e8ebe5]">
-                {accounts.map((account) => (
-                  <li key={account.id} className="flex min-w-0 items-center justify-between gap-2 py-2.5">
-                    <div className="min-w-0"><p className="truncate text-sm font-medium">{account.nickname}</p><p className="truncate text-xs text-[#6c756c]">{account.bank_name} · {members.find((member) => member.id === account.owner_member_id)?.display_name ?? "Titular não identificado"}</p></div>
-                    <p data-financial-value className="shrink-0 text-right text-sm font-semibold">{formatCents(toCents(account.current_balance))}</p>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-          <div className="rounded-[1.4rem] bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Resumo de {monthLabel}</h2><Link href="/analytics" className="text-xs font-semibold text-[#607266]">Análise</Link></div>
-          {!hasEntries ? (
-            transactionsError ? (
-              <form action="/" className="mt-4">
-                Não foi possível carregar todos os lançamentos do mês.{" "}
-                <button className="min-h-11 cursor-pointer underline hover:text-teal-800" type="submit">Tentar novamente</button>
-              </form>
-            ) : (
-              <p className="mt-4 max-w-sm text-pretty text-sm text-[#6c756c]">
-                Use Adicionar para registrar a primeira receita ou despesa do mês.
-              </p>
-            )
-          ) : (
-            <>
-              <dl className="mt-4 grid grid-cols-3 gap-2 [&>div]:min-w-0 [&_dd]:truncate">
-                <div>
-                  <dt className="text-xs text-[#69756b]">Receitas</dt>
-                  <dd data-financial-value className="mt-1 text-sm font-semibold">{formatCents(income)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#69756b]">Despesas</dt>
-                  <dd data-financial-value className="mt-1 text-sm font-semibold">{formatCents(expenses)}</dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-[#69756b]">{net < 0 ? "Déficit" : "Sobra"}</dt>
-                  <dd data-financial-value className="mt-1 text-sm font-semibold">{formatCents(net)}</dd>
-                </div>
-              </dl>
-            </>
-          )}
+
+        <div className="flex justify-between gap-2 md:hidden">
+          <Link className={`${buttonVariants({ variant: "dark" })} flex-1`} href="/transactions"><Plus size={18} aria-hidden="true" /> Lançar</Link>
+          <Link className={`${buttonVariants({ variant: "dark" })} flex-1`} href="/accounts"><Wallet size={18} aria-hidden="true" /> Contas</Link>
+          <Link className={`${buttonVariants({ variant: "dark" })} flex-1`} href="/categories"><Tags size={18} aria-hidden="true" /> Categorias</Link>
+        </div>
+
+        <Link href="/transactions" className="group flex min-h-24 items-center gap-4 rounded-[1.75rem] bg-ink p-6 text-white lg:col-span-5 lg:min-h-56 lg:flex-col lg:items-start lg:justify-between">
+          <span className="flex-1 lg:flex-none">
+            <span className="block text-sm font-semibold text-white/75">Sobra de {monthLabel}</span>
+            <span className="mt-1 block text-3xl font-extrabold tracking-tight md:text-4xl">{failed ? "—" : formatCents(leftover)}</span>
+            <span className="mt-1 block text-xs text-white/75">Receitas menos despesas neste mês</span>
+          </span>
+          <span className="flex size-11 items-center justify-center rounded-full bg-lime text-ink transition-transform group-hover:translate-x-0.5"><ChevronRight size={22} strokeWidth={2.4} aria-hidden="true" /></span>
+        </Link>
+      </div>
+
+      {(transactionsError || accountsError) ? <p className="rounded-2xl border border-border bg-white px-4 py-3 text-sm text-muted-foreground">Não foi possível carregar parte do resumo. Confira se as migrações pendentes foram aplicadas ao Supabase.</p> : null}
+
+      <section aria-label="Resumo do mês" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        <Stat icon={ArrowDownLeft} label="Receitas" value={failed ? "—" : formatCents(transactionTotals.income)} />
+        <Stat icon={ArrowUpRight} label="Despesas" value={failed ? "—" : formatCents(transactionTotals.expenses)} />
+        <Stat icon={Percent} label="Renda comprometida" value={failed ? "—" : committed} className="col-span-2 lg:col-span-1" />
+      </section>
+
+      <section aria-label="Movimentações recentes">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-lg font-extrabold">Movimentações</h2>
+          <Link className="text-sm font-bold underline-offset-4 hover:underline" href="/transactions">Ver tudo</Link>
+        </div>
+        {(recent ?? []).length ? (
+          <ul className="space-y-2">
+            {(recent ?? []).map((transaction) => {
+              const isIncome = transaction.kind === "income";
+              const date = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Fortaleza" }).format(new Date(`${transaction.transaction_date}T12:00:00-03:00`));
+              return (
+                <li key={transaction.id} className="flex h-16 items-center gap-3 rounded-[1.25rem] bg-surface px-4">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink text-white">{isIncome ? <ArrowDownLeft size={20} aria-hidden="true" /> : <ArrowUpRight size={20} aria-hidden="true" />}</span>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{transaction.description}</span><span className="block text-xs text-muted-foreground">{date}</span></span>
+                  <span className={`text-sm font-extrabold ${isIncome ? "text-positive" : ""}`}>{isIncome ? "+ " : "- "}{formatCents(toCents(transaction.amount))}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="rounded-[1.75rem] border border-dashed border-border px-6 py-10 text-center">
+            <p className="text-sm text-muted-foreground">Os lançamentos aparecem aqui assim que vocês registrarem o primeiro.</p>
+            <Link className={`${buttonVariants({ variant: "dark" })} mt-4`} href="/transactions"><Plus size={16} aria-hidden="true" /> Registrar lançamento</Link>
           </div>
-        {hasEntries && monthTransactions && (
-          <MonthInsights
-            entries={monthTransactions}
-            members={members}
-            categories={categoriesResult.error || categoriesResult.count !== categoriesResult.data?.length ? null : categoriesResult.data}
-            previous={priorResult.error || priorResult.count !== priorResult.data?.length ? null : priorResult.data}
-            previousStart={previousStart}
-            currentStart={monthStart}
-            days={days}
-          />
         )}
-        {hasEntries && (
-          <section className="mt-4 rounded-[1.4rem] bg-white px-4 py-4 shadow-sm">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-balance font-semibold">Últimas movimentações</h2>
-              <Link href="/transactions#historico" className="inline-flex min-h-9 items-center text-xs font-semibold text-[#607266]">Ver tudo</Link>
-            </div>
-            <ul className="mt-2 divide-y divide-[#e7eae5]">
-              {monthTransactions?.slice(0, 5).map((entry) => {
-                const isIncome = entry.kind === "income";
-                return (
-                  <li key={entry.id} className="flex items-center gap-3 py-3">
-                    <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-[#f0f2ed] text-xs font-semibold">{entry.description.split(/\s+/).slice(0, 2).map((part: string) => part[0]).join("").toLocaleUpperCase("pt-BR")}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{entry.description || (isIncome ? "Receita" : "Despesa")}</p>
-                      <time className="text-xs text-[#7c857c]" dateTime={entry.transaction_date}>{dateLabel.format(new Date(entry.transaction_date))}, {members.find((member) => member.id === entry.responsible_member_id)?.display_name ?? "Casal"}</time>
-                    </div>
-                    <p data-financial-value className={`max-w-[46%] text-right text-sm font-semibold ${isIncome ? "text-[#288359]" : "text-[#17251d]"}`}>
-                      <span className="sr-only">{isIncome ? "Receita" : "Despesa"} </span>
-                      {isIncome ? "+" : "−"}{formatCents(toCents(entry.amount))}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
-        </section>
-        {membership.role === "owner" && members.length < 2 && (
-          <Link className="mx-5 mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#c9ef61] hover:underline" href="/household/invite">
-            <UserPlus aria-hidden="true" size={18} /> Convidar membro
-          </Link>
-        )}
-        <InstallApp />
-      </main>
+      </section>
+
+      {membership.role === "owner" ? (
+        <Link className={`${buttonVariants({ variant: "outline" })} self-start`} href="/household/invite"><UserPlus size={18} aria-hidden="true" /> Convidar membro</Link>
+      ) : null}
     </div>
   );
+}
+
+function Stat({ icon: Icon, label, value, className = "" }: { icon: typeof Wallet; label: string; value: string; className?: string }) {
+  return (
+    <article className={`rounded-3xl bg-surface p-5 ${className}`}>
+      <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{label}</p><span className="flex size-9 items-center justify-center rounded-xl bg-ink text-white"><Icon size={18} aria-hidden="true" /></span></div>
+      <p className="mt-4 text-2xl font-extrabold tracking-tight">{value}</p>
+    </article>
+  );
+}
+
+function toCents(value: number | string | null): bigint {
+  const normalized = String(value ?? "0").trim();
+  const match = normalized.match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
+  if (!match) return BigInt(0);
+  const cents = BigInt(match[2]) * BigInt(100) + BigInt((match[3] ?? "").padEnd(2, "0"));
+  return match[1] ? -cents : cents;
+}
+
+function formatCents(value: bigint): string {
+  const isNegative = value < BigInt(0);
+  const absolute = isNegative ? -value : value;
+  const whole = absolute / BigInt(100);
+  const cents = String(absolute % BigInt(100)).padStart(2, "0");
+  return `${isNegative ? "−" : ""}R$ ${new Intl.NumberFormat("pt-BR").format(whole)},${cents}`;
 }

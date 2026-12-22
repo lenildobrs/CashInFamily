@@ -1,12 +1,15 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { MainNavigation } from "../main-navigation";
 
 import { CategoryManager } from "./category-manager";
+import { AppShell } from "@/components/app-shell";
+import { ContentSkeleton } from "@/components/content-skeleton";
+import { PageHeader } from "@/components/page-header";
 import { createClient } from "@/lib/supabase/server";
+import { categoryIcons } from "@/lib/validation/category";
 
 export default function CategoriesPage() {
-  return <Suspense fallback={<main role="status" className="min-h-screen p-6">Carregando categorias…</main>}><CategoriesContent /></Suspense>;
+  return <AppShell><Suspense fallback={<ContentSkeleton />}><CategoriesContent /></Suspense></AppShell>;
 }
 
 async function CategoriesContent() {
@@ -24,22 +27,9 @@ async function CategoriesContent() {
     .order("name");
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[390px] bg-[#eef1e9] text-[#17251d] [overflow-wrap:anywhere] [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[#8bac35] [&_:is(input,select,button,summary,a)]:scroll-mb-32 [&_:is(input,select,button,summary,a)]:touch-manipulation">
-      <a href="#categorias" className="sr-only focus:not-sr-only">Ir às categorias</a>
-      <header className="px-5 py-5">
-        <h1 className="text-2xl font-bold tracking-tight">Categorias</h1>
-      </header>
-      <MainNavigation current="/categories" />
-      <main id="categorias" className="px-4 pb-[calc(7rem+env(safe-area-inset-bottom))]">
-        {error ? (
-          <form action="/categories" className="rounded-2xl bg-white p-5">
-            Não foi possível carregar as categorias.{" "}
-            <button type="submit" className="min-h-11 font-semibold underline hover:text-[#006554]">Tentar novamente</button>
-          </form>
-        ) : (
-          <CategoryManager categories={(categories ?? []) as Parameters<typeof CategoryManager>[0]["categories"]} />
-        )}
-      </main>
+    <div className="space-y-8">
+      <PageHeader title="Categorias" description="Personalize as categorias compartilhadas da casa. As categorias padrão podem ser renomeadas e ter cor e ícone alterados." />
+      {error ? <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar as categorias. Confira se as migrações foram aplicadas ao Supabase.</p> : <CategoryManager categories={(categories ?? []) as Array<{ id: string; name: string; kind: "income" | "expense"; color: string; icon: (typeof categoryIcons)[number]; is_default: boolean; updated_at: string }>} />}
     </div>
   );
 }
