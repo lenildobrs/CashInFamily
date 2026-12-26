@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 const initialState: SignOutAllState = {};
 
-export function SessionActions({ placement = "down", tone = "light" }: { placement?: "up" | "down"; tone?: "light" | "dark" }) {
+export function SessionActions({ placement = "down", tone = "light", iconOnly = false }: { placement?: "up" | "down"; tone?: "light" | "dark"; iconOnly?: boolean }) {
   const [state, action, pending] = useActionState(signOutAllAction, initialState);
 
   function confirmSignOutAll(event: FormEvent<HTMLFormElement>) {
@@ -23,9 +23,10 @@ export function SessionActions({ placement = "down", tone = "light" }: { placeme
         className={cn(
           "flex h-12 cursor-pointer list-none items-center gap-3 rounded-full px-5 text-sm font-bold transition-colors [&::-webkit-details-marker]:hidden",
           tone === "dark" ? "text-white/85 hover:bg-white/10" : "border-[1.5px] border-ink text-ink hover:bg-ink/5",
+          iconOnly && "size-11 justify-center gap-0 px-0 md:size-12",
         )}
       >
-        <LogOut size={18} aria-hidden="true" /> Sessão
+        <LogOut size={18} aria-hidden="true" /> <span className={iconOnly ? "sr-only" : undefined}>Sessão</span>
       </summary>
       <div
         className={cn(

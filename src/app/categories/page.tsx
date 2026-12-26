@@ -3,13 +3,14 @@ import { Suspense } from "react";
 
 import { CategoryManager } from "./category-manager";
 import { AppShell } from "@/components/app-shell";
+import { HouseholdChip } from "@/components/household-chip";
 import { ContentSkeleton } from "@/components/content-skeleton";
 import { PageHeader } from "@/components/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { categoryIcons } from "@/lib/validation/category";
 
 export default function CategoriesPage() {
-  return <AppShell><Suspense fallback={<ContentSkeleton />}><CategoriesContent /></Suspense></AppShell>;
+  return <AppShell footer={<Suspense fallback={null}><HouseholdChip /></Suspense>}><Suspense fallback={<ContentSkeleton />}><CategoriesContent /></Suspense></AppShell>;
 }
 
 async function CategoriesContent() {
@@ -28,7 +29,7 @@ async function CategoriesContent() {
 
   return (
     <div className="space-y-8">
-      <PageHeader title="Categorias" description="Personalize as categorias compartilhadas da casa. As categorias padrão podem ser renomeadas e ter cor e ícone alterados." />
+      <PageHeader title="Categorias" description="Organize os gastos e as receitas do casal." />
       {error ? <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar as categorias. Confira se as migrações foram aplicadas ao Supabase.</p> : <CategoryManager categories={(categories ?? []) as Array<{ id: string; name: string; kind: "income" | "expense"; color: string; icon: (typeof categoryIcons)[number]; is_default: boolean; updated_at: string }>} />}
     </div>
   );

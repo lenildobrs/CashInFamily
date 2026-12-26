@@ -30,7 +30,7 @@ const icons = {
   BriefcaseBusiness, Sparkles, Gift, Palmtree, CircleEllipsis, House, ReceiptText, ShoppingBasket, CarFront, HeartPulse, Dumbbell, Repeat, BookOpen, PartyPopper, Bike, Percent, Landmark, Tag, Wallet,
 };
 const kinds = { expense: "Despesas", income: "Receitas" } as const;
-const field = "mt-1 block h-11 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal placeholder:text-[#526b68]";
+const field = "mt-1 block h-12 w-full rounded-2xl border-[1.5px] border-ink bg-white px-4 text-base font-normal placeholder:text-muted-foreground";
 
 export function CategoryManager({ categories }: { categories: Category[] }) {
   const [kind, setKind] = useState<Category["kind"]>("expense");
@@ -42,48 +42,51 @@ export function CategoryManager({ categories }: { categories: Category[] }) {
 
   return (
     <>
-      <div className="rounded-3xl bg-[#063e3b] p-4 text-white sm:p-6">
-        <div className="flex rounded-xl bg-[#174f4c] p-1" role="group" aria-label="Tipo de categoria">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex rounded-full bg-surface p-1" role="group" aria-label="Tipo de categoria">
           {(["expense", "income"] as const).map((option) => (
             <button
               key={option}
               type="button"
               aria-pressed={kind === option}
-              className="min-h-11 flex-1 cursor-pointer rounded-lg text-sm font-semibold hover:bg-white/10 aria-pressed:bg-white aria-pressed:text-[#063e3b]"
+              className="min-h-12 flex-1 cursor-pointer rounded-full px-6 text-sm font-bold text-muted-foreground transition-colors hover:text-ink aria-pressed:bg-ink aria-pressed:text-white md:flex-none"
               onClick={() => { setKind(option); setMessage(""); }}
             >
-              {kinds[option]} ({groups[option].length})
+              {kinds[option]} <span className="font-medium opacity-80">({groups[option].length})</span>
             </button>
           ))}
         </div>
         {(["expense", "income"] as const).map((option) => (
-          <details key={option} hidden={kind !== option} className="group mt-2">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold text-[#8bf0ca] hover:underline">
-              <Plus size={18} aria-hidden="true" className="group-open:rotate-45" />
-              Nova categoria de {option === "expense" ? "despesa" : "receita"}
+          <details key={option} hidden={kind !== option} className="group md:relative">
+            <summary className="flex h-12 cursor-pointer list-none items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-extrabold tracking-[0.04em] text-primary-foreground uppercase transition-colors hover:bg-primary/85 [&::-webkit-details-marker]:hidden">
+              <Plus size={18} strokeWidth={2.6} aria-hidden="true" className="transition-transform group-open:rotate-45" />
+              Nova categoria
             </summary>
-            <div className="rounded-2xl bg-white p-4 text-[#103835]">
+            <div className="mt-3 rounded-[2rem] bg-surface p-5 md:absolute md:right-0 md:z-20 md:w-96 md:shadow-xl">
+              <p className="mb-3 text-sm text-muted-foreground">Nova categoria de {option === "expense" ? "despesa" : "receita"}</p>
               <CategoryForm kind={option} onSuccess={setMessage} />
             </div>
           </details>
         ))}
       </div>
-      <p role="status" className="mt-3 text-sm font-medium text-[#006554] empty:mt-0">{message}</p>
+      <p role="status" className="mt-3 text-sm font-bold text-ink empty:mt-0">{message}</p>
       <h2 className="sr-only">{kinds[kind]}</h2>
       {groups[kind].length === 0 && (
-        <p className="mt-6 text-sm text-[#476460]">Ainda não há categorias de {kind === "expense" ? "despesa" : "receita"}. Use o botão acima para criar a primeira.</p>
+        <p className="mt-6 rounded-[2rem] border border-dashed border-ink/30 px-6 py-10 text-center text-sm text-muted-foreground">Ainda não há categorias de {kind === "expense" ? "despesa" : "receita"}. Use o botão acima para criar a primeira.</p>
       )}
-      <div className="mt-5 grid items-start gap-x-8 sm:grid-cols-2">
+      <div className="mt-5 grid grid-cols-2 items-start gap-3 md:grid-cols-3 xl:grid-cols-4">
         {categories.map((category) => (
           <details key={`${category.id}-${category.updated_at}`} hidden={category.kind !== kind}
-            className="group border-b border-[#d8e4e1] open:rounded-2xl open:bg-white open:px-3 open:pb-3">
-            <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 py-3 hover:text-[#006554]">
+            className="group rounded-[1.75rem] bg-surface open:col-span-full open:bg-white open:shadow-[0_8px_28px_rgba(12,42,10,0.08)]">
+            <summary className="flex cursor-pointer list-none flex-col gap-3 p-4 group-open:flex-row group-open:items-center [&::-webkit-details-marker]:hidden">
               <CategoryMark icon={category.icon} color={category.color} />
-              <span className="min-w-0 flex-1 font-semibold">{category.name}</span>
-              <span className="text-xs text-[#476460]">{category.is_default ? "Padrão" : "Personalizada"}</span>
-              <ChevronDown aria-hidden="true" size={18} className="shrink-0 group-open:rotate-180" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-bold">{category.name}</span>
+                <span className="mt-1 inline-block rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-muted-foreground group-open:bg-surface">{category.is_default ? "Padrão" : "Sua"}</span>
+              </span>
+              <ChevronDown aria-hidden="true" size={18} className="hidden shrink-0 group-open:block group-open:rotate-180" />
             </summary>
-            <CategoryForm category={category} kind={category.kind} onSuccess={setMessage} />
+            <div className="px-4 pb-4"><CategoryForm category={category} kind={category.kind} onSuccess={setMessage} /></div>
           </details>
         ))}
       </div>
@@ -94,10 +97,10 @@ export function CategoryManager({ categories }: { categories: Category[] }) {
 function CategoryMark({ icon, color }: Pick<Category, "icon" | "color">) {
   const Icon = icons[icon] ?? Tag;
   return (
-    <svg aria-hidden="true" className="size-10 shrink-0" viewBox="0 0 40 40">
-      <rect width="40" height="40" rx="13" fill={color} fillOpacity=".18" />
-      <Icon x="10" y="10" width="20" height="20" />
-      <circle cx="34" cy="34" r="5" fill={color} stroke="white" />
+    <svg aria-hidden="true" className="size-12 shrink-0" viewBox="0 0 40 40">
+      <rect width="40" height="40" rx="14" fill={color} fillOpacity=".2" />
+      <Icon x="10" y="10" width="20" height="20" color="#0c2a0a" />
+      <circle cx="34" cy="34" r="4.5" fill={color} stroke="white" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -162,7 +165,7 @@ function CategoryForm({ category, kind, onSuccess }: {
       </label>
       <div className="flex items-end gap-3">
         <label>Cor
-          <input className="mt-1 block size-11 cursor-pointer rounded-xl border border-[#819d98] bg-white p-1"
+          <input className="mt-1 block size-12 cursor-pointer rounded-2xl border-[1.5px] border-ink bg-white p-1"
             name="color" type="color" value={color} onChange={(event) => setColor(event.target.value)} />
         </label>
         <label className="min-w-0 flex-1">Ícone
@@ -172,14 +175,14 @@ function CategoryForm({ category, kind, onSuccess }: {
         </label>
         <CategoryMark icon={icon} color={color} />
       </div>
-      {(clientError || state.error) && <p role="alert" className="text-[#a43f26]">{clientError || state.error}</p>}
+      {(clientError || state.error) && <p role="alert" className="text-destructive">{clientError || state.error}</p>}
       <button type="submit" name="intent" value="save" disabled={pending}
-        className="min-h-11 rounded-xl bg-[#006554] px-3 font-semibold text-white hover:bg-[#064e46] disabled:opacity-60">
+        className="min-h-12 rounded-full bg-primary px-6 font-extrabold tracking-[0.04em] text-primary-foreground uppercase hover:bg-primary/85 disabled:opacity-60">
         {pending ? "Aguarde…" : category ? "Salvar alterações" : "Adicionar categoria"}
       </button>
       {category && !category.is_default && (
         <button type="submit" name="intent" value="delete" formNoValidate disabled={pending}
-          className="min-h-11 text-[#a43f26] hover:underline disabled:opacity-60">
+          className="min-h-11 text-destructive hover:underline disabled:opacity-60">
           Excluir categoria
         </button>
       )}

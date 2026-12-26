@@ -43,16 +43,16 @@ export function InstallApp() {
 
   if (installed) return null;
   const label = <><Download size={17} aria-hidden="true" /> Instalar aplicativo</>;
-  const control = "flex min-h-12 w-full cursor-pointer list-none items-center justify-center gap-2 text-sm font-semibold text-[#006554] hover:underline";
+  const control = "flex min-h-12 w-full cursor-pointer list-none items-center justify-center gap-2 text-sm font-semibold text-ink hover:underline";
 
   return (
-    <div className="mx-auto mt-4 max-w-md border-t border-[#d8e4e1] pt-1 [@media(display-mode:standalone)]:hidden">
+    <div className="mx-auto mt-4 max-w-md border-t border-border pt-1 [@media(display-mode:standalone)]:hidden">
       {offer ? (
         <button type="button" className={control} onClick={install}>{label}</button>
       ) : (
         <details open={failed || undefined}>
           <summary className={control}>{label}</summary>
-          <div className="space-y-3 rounded-xl bg-[#edf5f2] p-4 text-sm leading-5 text-[#103835]">
+          <div className="space-y-3 rounded-xl bg-surface p-4 text-sm leading-5 text-ink">
             {failed && <p role="status">Tente pelo menu do navegador.</p>}
             <p><strong>Android</strong> · No Chrome, abra o menu de três pontos e procure “Instalar app” ou “Adicionar à tela inicial”.</p>
             <p><strong>iPhone</strong> · No Safari, toque em “Compartilhar” e depois em “Adicionar à Tela de Início”. Se aparecer “Abrir como App da Web”, deixe a opção ativada.</p>

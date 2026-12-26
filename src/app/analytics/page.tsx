@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Search } from "lucide-react";
 
 import { formatCents, toCents } from "@/lib/account-money";
 import { MonthInsights } from "../month-insights";
-import { MainNavigation } from "../main-navigation";
-import { SessionActions } from "../session-actions";
+import { AppShell } from "@/components/app-shell";
+import { HouseholdChip } from "@/components/household-chip";
+import { ContentSkeleton } from "@/components/content-skeleton";
+import { PageHeader } from "@/components/page-header";
 import { createClient } from "@/lib/supabase/server";
 
 export default function AnalyticsPage() {
-  return <Suspense fallback={<main className="min-h-dvh p-6" role="status">Carregando análise…</main>}><AnalyticsContent /></Suspense>;
+  return <AppShell footer={<Suspense fallback={null}><HouseholdChip /></Suspense>}><Suspense fallback={<ContentSkeleton />}><AnalyticsContent /></Suspense></AppShell>;
 }
 
 async function AnalyticsContent() {
@@ -68,54 +69,51 @@ async function AnalyticsContent() {
   const memberById = new Map((members.data ?? []).map((member) => [member.id, member.display_name]));
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[390px] overflow-hidden bg-[#0c211a] text-white [overflow-wrap:anywhere]">
-      <a href="#historico" className="sr-only focus:not-sr-only">Ir ao histórico</a>
-      <header className="flex items-center justify-between px-6 pt-7">
-        <h1 className="text-2xl font-semibold tracking-tight">Análise</h1>
-        <div className="flex items-center gap-2">
-          <Link href="/transactions#historico" aria-label="Buscar lançamentos" className="grid size-11 place-items-center rounded-full border border-white/15 bg-white/10 text-white"><Search size={19} /></Link>
-          <SessionActions />
-        </div>
-      </header>
-      <main className="pb-[calc(7rem+env(safe-area-inset-bottom))]">
-        <section className="px-5 pb-7 pt-7">
-          <div aria-label="Período exibido" className="flex items-center justify-between rounded-full border border-white/10 bg-white/10 p-1 text-xs font-semibold text-[#e1e9e2]">
-            <span className="flex-1 py-2 text-center">Dia</span><span className="flex-1 py-2 text-center">Semana</span><span aria-current="date" className="flex-1 rounded-full bg-[#c9ef61] py-2 text-center text-[#10251c]">Mês</span><span className="flex-1 py-2 text-center">Ano</span>
+    <div className="space-y-8">
+      <PageHeader title="Análise" description={`Resumo das despesas de ${monthLabel.split(" ")[0]}.`} />
+      <div className="grid gap-6 lg:grid-cols-12">
+        <section aria-label="Evolução das despesas" className="rounded-[32px] bg-ink p-5 text-white md:p-6 lg:col-span-7">
+          <p className="text-sm font-semibold text-white/75">Total gasto em {monthLabel}</p>
+          <p data-financial-value className="mt-1 text-[38px] leading-tight font-extrabold tracking-tight md:text-5xl">{formatCents(total)}</p>
+          <div className="mt-3 flex flex-wrap gap-4 text-xs text-white/75">
+            <span className="inline-flex items-center gap-2"><i className="inline-block h-1 w-5 rounded-full bg-lime" /> Este mês</span>
+            <span className="inline-flex items-center gap-2"><i className="inline-block h-1 w-5 rounded-full bg-[#3f9fd9]" /> Mês anterior</span>
           </div>
-          <p className="mt-7 text-center text-sm text-[#b9c7bc]">Total gasto em {monthLabel}</p>
-          <p data-financial-value className="mt-1 text-center text-[clamp(2.7rem,12vw,3.8rem)] font-normal leading-none tracking-[-.07em]">{formatCents(total)}</p>
-          <div className="relative mt-8 h-[205px] overflow-hidden">
-            {expenses.length ? <span className="absolute left-[54%] top-1 z-10 rounded-full bg-[#c9ef61] px-3 py-1.5 text-xs font-bold text-[#10251c]">{formatCents(total)}</span> : null}
-            <svg aria-label={`Evolução das despesas em ${monthLabel}`} className="h-full w-full overflow-visible" role="img" viewBox="0 0 300 150" preserveAspectRatio="none">
-              <defs><linearGradient id="trendGlow" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#baff61" stopOpacity=".25" /><stop offset="1" stopColor="#baff61" stopOpacity="0" /></linearGradient></defs>
-              <path d={`M${currentLine.replaceAll(" ", " L")} L298,148 L10,148 Z`} fill="url(#trendGlow)" />
-              <polyline points={previousLine} fill="none" stroke="#39a58b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" opacity=".75" />
-              <polyline points={currentLine} fill="none" stroke="#c9ef61" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-              <line x1="154" y1="12" x2="154" y2="150" stroke="#c9ef61" strokeOpacity=".4" strokeDasharray="3 5" />
-              <circle cx="154" cy="92" r="7" fill="#f5f7ed" stroke="#c9ef61" strokeWidth="3" />
-            </svg>
+          <div className="mt-6 h-32 md:h-56">
+            {expenses.length ? (
+              <svg aria-label={`Evolução semanal das despesas em ${monthLabel}`} className="h-full w-full overflow-visible" role="img" viewBox="0 0 300 150" preserveAspectRatio="none">
+                <defs><linearGradient id="trendGlow" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#bfe40f" stopOpacity=".3" /><stop offset="1" stopColor="#bfe40f" stopOpacity="0" /></linearGradient></defs>
+                <path d={`M${currentLine.replaceAll(" ", " L")} L298,148 L10,148 Z`} fill="url(#trendGlow)" />
+                <polyline points={previousLine} fill="none" stroke="#3f9fd9" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" opacity=".85" vectorEffect="non-scaling-stroke" />
+                <polyline points={currentLine} fill="none" stroke="#bfe40f" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              </svg>
+            ) : <p className="pt-16 text-center text-sm text-white/75">As despesas do mês aparecerão aqui.</p>}
           </div>
         </section>
-        <section id="historico" className="scroll-mt-4 rounded-t-[2rem] bg-[#eef1e9] px-5 pb-8 pt-3 text-[#17251d]">
-          <div aria-hidden="true" className="mx-auto mb-4 h-1 w-10 rounded-full bg-[#c4cbc2]" />
-          <div className="flex items-center justify-between gap-3"><h2 className="font-semibold">Histórico</h2><Link href="/transactions#historico" className="text-xs font-medium text-[#748077]">Ver tudo</Link></div>
-          {current.error ? <p className="mt-4 rounded-2xl bg-white p-4 text-sm">Não foi possível carregar os lançamentos.</p> : !expenses.length ? <p className="mt-4 rounded-2xl bg-white p-4 text-sm text-[#6c756c]">As despesas do mês aparecerão aqui.</p> : (
-            <ul className="mt-2 divide-y divide-[#dce1d9]">
+
+        <section id="historico" aria-label="Histórico" className="scroll-mt-6 lg:col-span-5">
+          <div className="mb-3 flex items-baseline justify-between"><h2 className="font-display text-[28px] leading-none">Histórico</h2><Link href="/transactions#historico" className="text-sm font-bold underline-offset-4 hover:underline">Ver tudo</Link></div>
+          {current.error ? <p className="rounded-2xl bg-surface p-4 text-sm">Não foi possível carregar os lançamentos.</p> : !expenses.length ? <p className="rounded-2xl bg-surface p-4 text-sm text-muted-foreground">As despesas do mês aparecerão aqui.</p> : (
+            <ul className="space-y-2">
               {expenses.slice(0, 5).map((entry) => {
                 const description = entry.description || "Despesa";
                 const initials = description.split(/\s+/).slice(0, 2).map((part: string) => part[0]).join("").toLocaleUpperCase("pt-BR");
-                return <li key={entry.id} className="flex items-center gap-3 py-3"><span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-xs font-semibold shadow-sm">{initials}</span><div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{description}</p><p className="truncate text-[.68rem] text-[#768078]">{dateLabel.format(new Date(entry.transaction_date))}, {memberById.get(entry.responsible_member_id ?? "") ?? "Casal"}</p></div><div className="max-w-[42%] text-right"><p data-financial-value className="truncate text-sm font-semibold">− {formatCents(toCents(entry.amount))}</p><p className="truncate text-[.68rem] text-[#768078]">{categoryById.get(entry.category_id) ?? "Despesa"}</p></div></li>;
+                return (
+                  <li key={entry.id} className="flex items-center gap-3 rounded-[1.25rem] bg-surface px-4 py-3">
+                    <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-full bg-white text-xs font-extrabold">{initials}</span>
+                    <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-bold">{description}</p><p className="truncate text-xs text-muted-foreground">{dateLabel.format(new Date(entry.transaction_date))}, {memberById.get(entry.responsible_member_id ?? "") ?? "Casal"}</p></div>
+                    <div className="max-w-[42%] text-right"><p data-financial-value className="truncate text-sm font-extrabold">− {formatCents(toCents(entry.amount))}</p><p className="truncate text-xs text-muted-foreground">{categoryById.get(entry.category_id) ?? "Despesa"}</p></div>
+                  </li>
+                );
               })}
             </ul>
           )}
-          {!current.error && !categories.error && !members.error && current.data && (
-            <div className="mt-5 border-t border-[#dce1d9] pt-2">
-              <MonthInsights entries={current.data} previous={previous.error ? null : previous.data ?? []} categories={categories.data ?? []} members={members.data ?? []} currentStart={currentStart} previousStart={previousStart} days={Math.min(day, maxDays)} />
-            </div>
-          )}
         </section>
-      </main>
-      <MainNavigation current="/analytics" />
+      </div>
+
+      {!current.error && !categories.error && !members.error && current.data ? (
+        <MonthInsights entries={current.data} previous={previous.error ? null : previous.data ?? []} categories={categories.data ?? []} members={members.data ?? []} currentStart={currentStart} previousStart={previousStart} days={Math.min(day, maxDays)} />
+      ) : null}
     </div>
   );
 }

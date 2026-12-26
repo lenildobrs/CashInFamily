@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Plus, ReceiptText, Tags, Wallet, type LucideIcon } from "lucide-react";
+import { ChartNoAxesColumn, Home, Plus, ReceiptText, Tags, Wallet, type LucideIcon } from "lucide-react";
 
 import { SessionActions } from "@/app/session-actions";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 
 const items: NavItem[] = [
   { href: "/", label: "Início", icon: Home },
+  { href: "/analytics", label: "Análise", icon: ChartNoAxesColumn },
   { href: "/transactions", label: "Lançamentos", icon: ReceiptText },
   { href: "/accounts", label: "Contas", icon: Wallet },
   { href: "/categories", label: "Categorias", icon: Tags },
@@ -29,9 +30,9 @@ function Wordmark({ className }: { className?: string }) {
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, footer }: { children: React.ReactNode; footer?: React.ReactNode }) {
   const isActive = useIsActive();
-  const [home, transactions, accounts, categories] = items;
+  const [home, analytics, , accounts, categories] = items;
 
   return (
     <div className="min-h-dvh">
@@ -56,12 +57,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
         <div className="mt-auto">
+          {footer}
           <SessionActions placement="up" tone="dark" />
         </div>
       </aside>
 
       <main className="md:pl-[248px]">
-        <div className="mx-auto w-full max-w-5xl px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32 md:px-10 md:pt-10 md:pb-12">
+        <div className="mx-auto w-full max-w-[1200px] px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32 md:px-10 md:pt-8 md:pb-12">
           {children}
         </div>
       </main>
@@ -70,11 +72,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         aria-label="Navegação principal"
         className="fixed inset-x-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex h-16 items-center justify-around rounded-full bg-ink px-2 shadow-[0_10px_30px_rgba(12,42,10,0.35)] md:hidden"
       >
-        {[home, transactions].map(({ href, label, icon: Icon }) => (
+        {[home, analytics].map(({ href, label, icon: Icon }) => (
           <MobileItem key={href} href={href} label={label} active={isActive(href)}><Icon size={22} aria-hidden="true" /></MobileItem>
         ))}
         <Link
-          href="/transactions"
+          href="/transactions#novo"
           aria-label="Adicionar lançamento"
           className="flex size-12 items-center justify-center rounded-full border-2 border-white/85 text-white"
         >

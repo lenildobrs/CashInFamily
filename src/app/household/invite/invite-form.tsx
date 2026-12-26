@@ -32,36 +32,36 @@ export function InviteForm() {
 
   return (
     <div className="space-y-5">
-      <ul className="space-y-3 text-sm leading-5 text-[#476460]">
+      <ul className="space-y-3 text-sm leading-5 text-muted-foreground">
         <li className="flex gap-3">
-          <Clock3 size={20} aria-hidden="true" className="shrink-0 text-[#006554]" />
+          <Clock3 size={20} aria-hidden="true" className="shrink-0 text-ink" />
           O link vale por 48 horas e só pode ser usado uma vez. Gerar outro invalida o anterior.
         </li>
         <li className="flex gap-3">
-          <ShieldCheck size={20} aria-hidden="true" className="shrink-0 text-[#006554]" />
+          <ShieldCheck size={20} aria-hidden="true" className="shrink-0 text-ink" />
           A outra pessoa precisa ter uma conta e concluir a verificação em duas etapas.
         </li>
       </ul>
-      {state.error && <p role="alert" className="rounded-xl bg-[#ffebe4] p-3 text-sm text-[#8e321c]">{state.error}</p>}
+      {state.error && <p role="alert" className="rounded-xl bg-destructive-soft p-3 text-sm text-destructive">{state.error}</p>}
       {inviteLink && !pending && (
         <div className="space-y-3">
           <label className="block text-sm font-medium">
             Link privado
-            <input className="mt-2 h-12 w-full rounded-xl border border-[#819d98] bg-[#edf5f2] px-3 text-base"
+            <input className="mt-2 h-12 w-full rounded-xl border border-ink bg-surface px-3 text-base"
               readOnly value={inviteLink} onFocus={(event) => event.currentTarget.select()} />
           </label>
-          <button className="inline-flex items-center justify-center gap-2 min-h-12 w-full cursor-pointer rounded-xl bg-[#006554] px-4 font-semibold text-white hover:bg-[#064e46] disabled:cursor-wait disabled:opacity-60" onClick={copyLink} type="button">
+          <button className="inline-flex items-center justify-center gap-2 min-h-12 w-full cursor-pointer rounded-full bg-primary px-6 text-sm font-extrabold tracking-[0.04em] text-primary-foreground uppercase hover:bg-primary/85 disabled:cursor-wait disabled:opacity-60" onClick={copyLink} type="button">
             <Copy size={18} aria-hidden="true" /> Copiar link
           </button>
-          <p role="status" className="text-sm text-[#476460]">
+          <p role="status" className="text-sm text-muted-foreground">
             {copied ? "Link copiado. Envie para a pessoa convidada." : copyError ? "Selecione o link acima e copie manualmente." : "Copie o link e envie em uma conversa privada."}
           </p>
         </div>
       )}
       <form action={action} onSubmit={() => { setCopied(false); setCopyError(false); }}>
         <button className={`inline-flex items-center justify-center gap-2 ${state.code
-          ? "min-h-11 w-full rounded-xl border border-[#819d98] text-sm font-semibold text-[#006554] hover:bg-[#edf5f2]"
-          : "min-h-12 w-full cursor-pointer rounded-xl bg-[#006554] px-4 font-semibold text-white hover:bg-[#064e46] disabled:cursor-wait disabled:opacity-60"}`} disabled={pending} type="submit">
+          ? "min-h-11 w-full rounded-xl border border-ink text-sm font-semibold text-ink hover:bg-surface"
+          : "min-h-12 w-full cursor-pointer rounded-full bg-primary px-6 text-sm font-extrabold tracking-[0.04em] text-primary-foreground uppercase hover:bg-primary/85 disabled:cursor-wait disabled:opacity-60"}`} disabled={pending} type="submit">
           <Link2 size={18} aria-hidden="true" />
           {pending ? "Gerando convite…" : state.code ? "Substituir convite" : "Gerar link de convite"}
         </button>

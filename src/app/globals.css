@@ -131,3 +131,28 @@ a, button, summary, label, select, input, textarea {
     font-size: 16px;
   }
 }
+
+/* Animações do login (respeitam "reduzir movimento") */
+@keyframes fh-rise { from { opacity: 0; transform: translateY(20px); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fh-line { from { transform: translateY(105%); } to { transform: none; } }
+@keyframes fh-ring-l { from { transform: translateX(-46px); } to { transform: none; } }
+@keyframes fh-ring-r { from { transform: translateX(46px); } to { transform: none; } }
+@keyframes fh-glow { 0% { filter: drop-shadow(0 0 0 rgba(191, 228, 15, 0)); } 40% { filter: drop-shadow(0 0 14px rgba(191, 228, 15, 0.9)); } 100% { filter: drop-shadow(0 0 4px rgba(191, 228, 15, 0.4)); } }
+@keyframes fh-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes fh-sway { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+.fh-rise { animation: fh-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.fh-line { display: block; overflow: hidden; }
+.fh-line > span { display: block; animation: fh-line 0.9s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.fh-ring-l { animation: fh-ring-l 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both; }
+.fh-ring-r { animation: fh-ring-r 1.4s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both, fh-glow 1.8s ease-out 1s both; }
+.fh-float, .fh-sway { transform-box: fill-box; transform-origin: center; }
+.fh-float { animation: fh-float 5s ease-in-out infinite; }
+.fh-sway { animation: fh-sway 7s ease-in-out infinite; }
+.fh-fl2 { animation-duration: 6s; animation-delay: -1.5s; }
+.fh-fl3 { animation-duration: 4.5s; animation-delay: -3s; }
+.fh-fl4 { animation-duration: 5.5s; animation-delay: -0.8s; }
+.fh-d1 { animation-delay: 0.1s; } .fh-d2 { animation-delay: 0.25s; } .fh-d3 { animation-delay: 0.45s; }
+.fh-d4 { animation-delay: 0.6s; } .fh-d5 { animation-delay: 0.75s; } .fh-d6 { animation-delay: 0.9s; } .fh-d7 { animation-delay: 1.05s; }
+@media (prefers-reduced-motion: reduce) {
+  .fh-rise, .fh-line > span, .fh-ring-l, .fh-ring-r, .fh-float, .fh-sway { animation: none; }
+}

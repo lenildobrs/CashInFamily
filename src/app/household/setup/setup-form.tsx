@@ -29,17 +29,17 @@ export function SetupForm() {
     <form action={action} className="space-y-5" onSubmit={validateForm}>
       <label className="block text-sm font-medium">
         Nome da casa
-        <input autoComplete="off" className="mt-2 h-12 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal placeholder:text-[#526b68]" maxLength={80} name="householdName" placeholder="Família Silva…" required />
+        <input autoComplete="off" className="mt-2 h-12 w-full rounded-2xl border-[1.5px] border-ink bg-white px-3 text-base font-normal placeholder:text-muted-foreground" maxLength={80} name="householdName" placeholder="Família Silva…" required />
       </label>
       <label className="block text-sm font-medium">
         Como devemos chamar você?
-        <input autoComplete="name" className="mt-2 h-12 w-full rounded-xl border border-[#819d98] bg-white px-3 text-base font-normal placeholder:text-[#526b68]" maxLength={80} name="displayName" placeholder="Seu nome…" required />
+        <input autoComplete="name" className="mt-2 h-12 w-full rounded-2xl border-[1.5px] border-ink bg-white px-3 text-base font-normal placeholder:text-muted-foreground" maxLength={80} name="displayName" placeholder="Seu nome…" required />
       </label>
-      {clientError || state.error ? <p role="alert" className="rounded-xl bg-[#ffebe4] p-3 text-sm text-[#8e321c]">{clientError || state.error}</p> : null}
-      <button className="min-h-12 w-full cursor-pointer rounded-xl bg-[#006554] px-4 font-semibold text-white hover:bg-[#064e46] disabled:cursor-wait disabled:opacity-60" disabled={pending} type="submit">
+      {clientError || state.error ? <p role="alert" className="rounded-xl bg-destructive-soft p-3 text-sm text-destructive">{clientError || state.error}</p> : null}
+      <button className="min-h-12 w-full cursor-pointer rounded-full bg-primary px-6 text-sm font-extrabold tracking-[0.04em] text-primary-foreground uppercase hover:bg-primary/85 disabled:cursor-wait disabled:opacity-60" disabled={pending} type="submit">
         {pending ? "Criando…" : "Criar casa"}
       </button>
-      <p className="text-sm leading-5 text-[#476460]">Já recebeu um convite? Abra o link recebido para entrar na casa existente.</p>
+      <p className="text-sm leading-5 text-muted-foreground">Já recebeu um convite? Abra o link recebido para entrar na casa existente.</p>
     </form>
   );
 }
