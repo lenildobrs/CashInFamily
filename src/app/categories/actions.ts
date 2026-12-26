@@ -42,6 +42,7 @@ export async function saveCategoryAction(_: CategoryActionState, formData: FormD
     const { data: membership, error: membershipError } = await supabase
       .from("household_members")
       .select("household_id")
+      .eq("user_id", userId ?? "")
       .maybeSingle();
     if (membershipError || !membership || !userId) return { error: "Não foi possível identificar sua casa." };
 

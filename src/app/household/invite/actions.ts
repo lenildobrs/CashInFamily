@@ -19,6 +19,7 @@ export async function createInviteAction(state: CreateInviteState, formData: For
   const { data: membership, error: membershipError } = await supabase
     .from("household_members")
     .select("role")
+    .eq("user_id", data.claims.sub)
     .maybeSingle();
   if (membershipError || membership?.role !== "owner") {
     return { error: "Somente o responsável da casa pode gerar um convite." };

@@ -14,7 +14,7 @@ async function requireSecondFactor() {
 
   const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (assurance?.currentLevel !== "aal2") redirect("/mfa");
-  return supabase;
+  return { supabase, userId: data.claims.sub };
 }
 
 export async function createHouseholdAction(
@@ -27,10 +27,11 @@ export async function createHouseholdAction(
   });
   if (!parsed.success) return { error: "Confira o nome da casa e seu nome de exibição." };
 
-  const supabase = await requireSecondFactor();
+  const { supabase, userId } = await requireSecondFactor();
   const { data: existingMembership, error: membershipError } = await supabase
     .from("household_members")
     .select("id")
+    .eq("user_id", userId ?? "")
     .maybeSingle();
 
   if (membershipError) return { error: "Não foi possível verificar sua casa. Tente novamente." };

@@ -1,14 +1,26 @@
-import { ArrowDownLeft, ArrowUpRight, Heart, Plus, Wallet, Percent } from "lucide-react";
+import { ChevronRight, Plus, Tags, Wallet } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 
+import { AppShell } from "@/components/app-shell";
+import { CategoryIcon } from "@/components/category-icon";
+import { ContentSkeleton } from "@/components/content-skeleton";
+import { HideableAmount } from "@/components/hideable-amount";
+import { HouseholdChip } from "@/components/household-chip";
 import { SessionActions } from "@/app/session-actions";
 import { createClient } from "@/lib/supabase/server";
 
 export default function Home() {
-  return <Suspense fallback={<main className="min-h-screen" />}><HomeContent /></Suspense>;
+  return (
+    <AppShell footer={<Suspense fallback={null}><HouseholdChip /></Suspense>}>
+      <Suspense fallback={<ContentSkeleton />}><HomeContent /></Suspense>
+    </AppShell>
+  );
 }
+
+const zero = BigInt(0);
+const pill = "flex h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-ink text-[13px] font-bold text-white";
 
 async function HomeContent() {
   const supabase = await createClient();
@@ -19,92 +31,176 @@ async function HomeContent() {
   const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (assurance?.currentLevel !== "aal2") redirect("/mfa");
 
-  const { data: membership, error: membershipError } = await supabase
-    .from("household_members")
-    .select("id, role, household_id")
-    .maybeSingle();
-  if (membershipError || !membership) redirect("/household/setup");
-
-  const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza", year: "numeric", month: "2-digit" }).formatToParts(new Date());
+  const now = new Date();
+  const dateParts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Fortaleza", year: "numeric", month: "2-digit" }).formatToParts(now);
   const year = dateParts.find((part) => part.type === "year")?.value ?? "2026";
   const month = dateParts.find((part) => part.type === "month")?.value ?? "01";
   const monthStart = `${year}-${month}-01`;
   const nextMonthStart = new Date(Date.UTC(Number(year), Number(month), 1)).toISOString().slice(0, 10);
-  const [{ data: monthTransactions, error: transactionsError }, { data: accounts, error: accountsError }] = await Promise.all([
-    supabase.from("transactions").select("kind, amount").gte("transaction_date", monthStart).lt("transaction_date", nextMonthStart),
-    supabase.from("accounts").select("current_balance").eq("is_active", true),
+
+  const [membersResult, monthResult, accountsResult, recentResult, categoriesResult] = await Promise.all([
+    supabase.from("household_members").select("id, role, display_name, user_id").order("created_at"),
+    supabase.from("transactions").select("kind, amount, category_id").gte("transaction_date", monthStart).lt("transaction_date", nextMonthStart),
+    supabase.from("accounts").select("id, nickname, bank_name, current_balance, balance_updated_at, owner_member_id").eq("is_active", true),
+    supabase.from("transactions").select("id, kind, amount, transaction_date, description, category_id, responsible_member_id").order("transaction_date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
+    supabase.from("categories").select("id, name, icon"),
   ]);
-  const transactionTotals = (monthTransactions ?? []).reduce((totals, transaction) => {
-    const amountInCents = toCents(transaction.amount);
-    if (transaction.kind === "income") totals.income += amountInCents;
-    else totals.expenses += amountInCents;
-    return totals;
-  }, { income: BigInt(0), expenses: BigInt(0) });
-  const accountBalance = (accounts ?? []).reduce((sum, account) => sum + toCents(account.current_balance), BigInt(0));
-  const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Fortaleza" }).format(new Date(`${monthStart}T12:00:00-03:00`));
-  const summaries = [
-    { label: "Receitas", value: transactionsError ? "—" : formatCents(transactionTotals.income), icon: ArrowDownLeft, tone: "mint", detail: "Neste mês" },
-    { label: "Despesas", value: transactionsError ? "—" : formatCents(transactionTotals.expenses), icon: ArrowUpRight, tone: "rose", detail: "Neste mês" },
-    { label: "Sobra do mês", value: transactionsError ? "—" : formatCents(transactionTotals.income - transactionTotals.expenses), icon: Wallet, tone: "sage", detail: "Receitas menos despesas" },
-    { label: "Renda comprometida", value: transactionsError ? "—" : transactionTotals.income > BigInt(0) ? `${((Number(transactionTotals.expenses * BigInt(10000) / transactionTotals.income) / 100)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "0,00%", icon: Percent, tone: "sage", detail: "Despesas ÷ receitas" },
-    { label: "Saldo das contas", value: accountsError ? "—" : formatCents(accountBalance), icon: Wallet, tone: "mint", detail: "Contas ativas" },
-  ];
+  const members = membersResult.data ?? [];
+  const membership = members.find((member) => member.user_id === claims.sub);
+  if (membersResult.error || !membership) redirect("/household/setup");
+
+  const accounts = accountsResult.data ?? [];
+  const categoryById = new Map((categoriesResult.data ?? []).map((category) => [category.id, category]));
+  const memberById = new Map(members.map((member) => [member.id, firstName(member.display_name)]));
+  const totals = { income: zero, expenses: zero };
+  const byCategory = new Map<string, bigint>();
+  for (const entry of monthResult.data ?? []) {
+    const cents = toCents(entry.amount);
+    if (entry.kind === "income") totals.income += cents;
+    else {
+      totals.expenses += cents;
+      byCategory.set(entry.category_id, (byCategory.get(entry.category_id) ?? zero) + cents);
+    }
+  }
+  const balance = accounts.reduce((sum, account) => sum + toCents(account.current_balance), zero);
+  const stale = accounts
+    .map((account) => ({ ...account, days: Math.floor((now.getTime() - new Date(account.balance_updated_at).getTime()) / 86400000) }))
+    .filter((account) => account.days >= 30);
+  const perMember = members
+    .map((member) => ({ name: firstName(member.display_name), total: accounts.filter((account) => account.owner_member_id === member.id).reduce((sum, account) => sum + toCents(account.current_balance), zero) }))
+    .filter((member) => member.name);
+  const top = [...byCategory.entries()].sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(0, 3);
+  const leftover = totals.income - totals.expenses;
+  const committed = totals.income > zero ? Number((totals.expenses * BigInt(100)) / totals.income) : 0;
+  const monthName = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "America/Fortaleza" }).format(now);
+  const monthTitle = `${monthName[0]?.toLocaleUpperCase("pt-BR")}${monthName.slice(1)} de ${year}`;
+  const hour = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Fortaleza" }).format(now));
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  const name = firstName(membership.display_name);
+  const accountsLabel = `${accounts.length} ${accounts.length === 1 ? "conta ativa" : "contas ativas"}${stale.length ? `, ${stale.length} sem atualizar` : ""}`;
+  const failed = Boolean(monthResult.error);
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-8 sm:px-8 sm:py-12">
+    <div>
       <header className="flex items-center justify-between gap-4">
-        <a href="#inicio" className="flex items-center gap-3" aria-label="Finanças a Dois, início">
-          <span className="flex size-11 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Heart size={21} strokeWidth={2.2} /></span>
-          <span><span className="block text-sm font-semibold tracking-tight">Finanças a Dois</span><span className="block text-xs text-muted-foreground">Planejando juntos</span></span>
-        </a>
-        <div className="flex items-center gap-2">
-          <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/transactions">Lançamentos</Link>
-          <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/accounts">Contas</Link>
-          <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/categories">Categorias</Link>
-          {membership.role === "owner" ? <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/household/invite">Convidar membro</Link> : null}
-          <SessionActions />
+        <div className="flex items-center gap-3">
+          <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-full bg-lime font-extrabold md:hidden">{name[0]?.toLocaleUpperCase("pt-BR") ?? "F"}</span>
+          <div className="md:hidden">
+            <p className="text-xs text-muted-foreground">Oi, {name || "vocês"}</p>
+            <h1 className="text-base font-extrabold">{greeting}</h1>
+          </div>
+          <div className="hidden md:block">
+            <p className="text-[32px] leading-tight font-extrabold tracking-tight">{greeting}, {name}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{monthTitle}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <SessionActions iconOnly />
+          <Link href="/transactions#novo" className="hidden h-12 items-center gap-2 rounded-full bg-lime px-6 text-[13px] font-extrabold tracking-[0.06em] uppercase md:inline-flex"><Plus size={18} strokeWidth={2.4} aria-hidden="true" />Lançar gasto</Link>
         </div>
       </header>
 
-      <section id="inicio" className="mt-14 flex flex-col justify-between gap-6 sm:mt-20 sm:flex-row sm:items-end">
-        <div><p className="text-sm font-medium text-[#71856e]">Seu espaço compartilhado</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Olá, vocês dois <span aria-hidden="true">🌿</span></h1><p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">Um lugar tranquilo para acompanhar as finanças e construir planos em conjunto.</p></div>
-        <Link href="/transactions" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#526b55] px-4 text-sm font-medium text-white shadow-sm transition hover:bg-[#425945] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b55]"><Plus size={17} /> Adicionar lançamento</Link>
-      </section>
+      {(monthResult.error || accountsResult.error) ? <p className="mt-4 rounded-2xl bg-surface px-4 py-3 text-sm text-muted-foreground">Não foi possível carregar parte do resumo.</p> : null}
 
-      <section aria-label="Resumo financeiro" className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {summaries.map(({ label, value, icon: Icon, tone, detail }) => (
-          <article key={label} className="rounded-2xl border border-border/80 bg-white/80 p-5 shadow-[0_3px_16px_rgba(51,65,48,0.035)]">
-            <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{label}</p><span className={`flex size-9 items-center justify-center rounded-xl ${tone === "rose" ? "bg-[#f7e9e5] text-[#b87568]" : tone === "mint" ? "bg-[#e4eee5] text-[#58785b]" : "bg-[#ecefe5] text-[#71805d]"}`}><Icon size={18} /></span></div>
-            <p className="mt-5 text-2xl font-semibold tracking-tight">{value}</p><p className="mt-1 text-xs text-muted-foreground">{detail}</p>
-          </article>
-        ))}
-      </section>
+      <div className="mt-5 grid gap-3 md:mt-7 md:gap-6 lg:grid-cols-12">
+        <section aria-label="Saldo total" className="flex min-h-[168px] flex-col rounded-[28px] bg-lime px-5 py-[18px] md:min-h-[232px] md:rounded-[32px] md:p-7 lg:col-span-7">
+          <HideableAmount label="Saldo total" value={accountsResult.error ? "—" : money(balance)} chip="CASAL" />
+          <p className="mt-1.5 text-xs md:hidden">{accountsLabel}</p>
+          <ul className="mt-3 hidden flex-wrap gap-2 md:flex">
+            {perMember.map((member) => <li key={member.name} className="rounded-full border-[1.5px] border-ink px-3.5 py-1.5 text-[13px] font-bold">{member.name} <b className="font-extrabold">{money(member.total)}</b></li>)}
+          </ul>
+        </section>
 
-      {(transactionsError || accountsError) ? <p className="mt-4 rounded-xl border border-border bg-white/80 px-4 py-3 text-sm text-muted-foreground">Não foi possível carregar parte do resumo. Confira se as migrações pendentes foram aplicadas ao Supabase.</p> : null}
+        <div className="flex gap-2 md:hidden">
+          <Link href="/transactions#novo" className={pill}><Plus size={18} aria-hidden="true" />Lançar</Link>
+          <Link href="/accounts" className={pill}><Wallet size={18} aria-hidden="true" />Contas</Link>
+          <Link href="/categories" className={pill}><Tags size={18} aria-hidden="true" />Categorias</Link>
+        </div>
 
-      <section className="mt-6 rounded-2xl border border-dashed border-[#cbd5c5] bg-white/55 px-6 py-12 text-center sm:py-16">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#e9eee5] text-[#657b61]"><Wallet size={22} /></span>
-        <h2 className="mt-4 text-lg font-semibold">Resumo de {monthLabel}</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Os valores do painel refletem os lançamentos manuais e as contas ativas cadastradas.</p>
-        <Link href="/transactions" className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-medium transition hover:bg-[#f6f7f3]"><Plus size={16} /> Registrar lançamento</Link>
-      </section>
+        <Link href="/transactions#historico" className="mt-0.5 flex h-[76px] items-center gap-3 rounded-[22px] bg-ink pr-4 pl-5 text-white md:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base font-extrabold">Sobra do mês, {failed ? "—" : money(leftover)}</span>
+            <span className="mt-0.5 block text-xs text-white/75">Receitas menos despesas de {monthName}</span>
+          </span>
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-lime text-ink"><ChevronRight size={20} strokeWidth={2.4} aria-hidden="true" /></span>
+        </Link>
 
-      <footer className="mt-auto pt-12 text-center text-xs text-muted-foreground">Feito para cuidar dos planos de vocês, um mês de cada vez.</footer>
-    </main>
+        <section aria-label="Sobra do mês" className="hidden flex-col rounded-[32px] bg-ink p-7 text-white md:flex lg:col-span-5">
+          <p className="text-sm font-semibold text-white/75">Sobra de {monthName}</p>
+          <p className="text-5xl font-extrabold tracking-tight">{failed ? "—" : money(leftover)}</p>
+          <svg aria-hidden="true" className="mt-4 h-2.5 w-full" viewBox="0 0 100 10" preserveAspectRatio="none"><rect width="100" height="10" rx="2" fill="#ffffff" fillOpacity=".18" /><rect width={Math.min(committed, 100)} height="10" rx="2" fill="#bfe40f" /></svg>
+          <p className="mt-3 text-[13px] leading-5 text-white/75">{committed}% da renda do mês já foi usada.</p>
+          <Link href="/transactions#historico" className="mt-auto flex h-12 items-center justify-center rounded-full bg-lime text-[13px] font-extrabold tracking-[0.06em] text-ink uppercase">Ver lançamentos</Link>
+        </section>
+      </div>
+
+      <div className="mt-5 grid gap-6 md:mt-6 lg:grid-cols-12">
+        <section aria-label="Movimentações" className="lg:col-span-7">
+          <div className="mb-2.5 flex items-baseline justify-between">
+            <h2 className="text-lg font-extrabold md:text-xl">Movimentações</h2>
+            <Link href="/transactions#historico" className="text-[13px] font-bold">Ver tudo</Link>
+          </div>
+          {(recentResult.data ?? []).length ? (
+            <ul className="space-y-2">
+              {(recentResult.data ?? []).map((entry) => {
+                const income = entry.kind === "income";
+                const category = categoryById.get(entry.category_id);
+                const who = entry.responsible_member_id ? memberById.get(entry.responsible_member_id) ?? "Membro" : "Casal";
+                return (
+                  <li key={entry.id} className="flex h-16 items-center gap-3 rounded-[18px] bg-surface px-3.5">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink text-white"><CategoryIcon name={category?.icon} /></span>
+                    <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{entry.description}</span><span className="block truncate text-xs text-muted-foreground">{who}, {shortDate(entry.transaction_date)}</span></span>
+                    <span data-financial-value className={`shrink-0 text-sm font-extrabold ${income ? "text-positive" : ""}`}>{income ? "+ " : "- "}{money(toCents(entry.amount))}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="rounded-[18px] bg-surface px-4 py-6 text-center text-sm text-muted-foreground">Os lançamentos aparecem aqui assim que vocês registrarem o primeiro.</p>}
+          {membership.role === "owner" && members.length < 2 ? <Link href="/household/invite" className="mt-4 inline-flex h-12 items-center rounded-full border-[1.5px] border-ink px-5 text-sm font-bold">Convidar membro</Link> : null}
+        </section>
+
+        <div className="hidden flex-col gap-4 md:flex lg:col-span-5">
+          <section className="rounded-[28px] bg-surface p-[22px]">
+            <h2 className="mb-3.5 text-lg font-extrabold">Maiores gastos do mês</h2>
+            {top.length ? (
+              <ul className="space-y-2">
+                {top.map(([id, total]) => (
+                  <li key={id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
+                    <span className="flex size-10 items-center justify-center rounded-xl bg-destructive-soft text-destructive"><CategoryIcon name={categoryById.get(id)?.icon} /></span>
+                    <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{categoryById.get(id)?.name ?? "Categoria"}</span>
+                    <span data-financial-value className="text-sm font-extrabold">{money(total)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted-foreground">Nenhuma despesa neste mês.</p>}
+          </section>
+          <section className="rounded-[28px] bg-ink p-[22px] text-white">
+            <h2 className="text-lg font-extrabold">{stale.length ? `${stale.length} ${stale.length === 1 ? "conta" : "contas"} sem atualizar` : "Contas em dia"}</h2>
+            <p className="mt-1.5 mb-4 text-[13px] leading-5 text-white/75">{stale.length ? stale.slice(0, 3).map((account) => `${account.nickname}, há ${account.days} dias.`).join(" ") : "Todos os saldos foram atualizados nos últimos 30 dias."}</p>
+            <Link href="/accounts" className="flex h-12 items-center justify-center rounded-full bg-lime text-[13px] font-extrabold tracking-[0.06em] text-ink uppercase">Revisar contas</Link>
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }
 
+function firstName(value: string | null) {
+  return String(value ?? "").trim().split(/\s+/)[0] ?? "";
+}
+
+function shortDate(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", timeZone: "America/Fortaleza" }).format(new Date(`${value}T12:00:00-03:00`)).replace(".", "").replace(" de ", " ");
+}
+
 function toCents(value: number | string | null): bigint {
-  const normalized = String(value ?? "0").trim();
-  const match = normalized.match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
-  if (!match) return BigInt(0);
+  const match = String(value ?? "0").trim().match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
+  if (!match) return zero;
   const cents = BigInt(match[2]) * BigInt(100) + BigInt((match[3] ?? "").padEnd(2, "0"));
   return match[1] ? -cents : cents;
 }
 
-function formatCents(value: bigint): string {
-  const isNegative = value < BigInt(0);
-  const absolute = isNegative ? -value : value;
-  const whole = absolute / BigInt(100);
-  const cents = String(absolute % BigInt(100)).padStart(2, "0");
-  return `${isNegative ? "−" : ""}R$ ${new Intl.NumberFormat("pt-BR").format(whole)},${cents}`;
+function money(value: bigint): string {
+  const absolute = value < zero ? -value : value;
+  return `${value < zero ? "−" : ""}R$ ${new Intl.NumberFormat("pt-BR").format(absolute / BigInt(100))},${String(absolute % BigInt(100)).padStart(2, "0")}`;
 }

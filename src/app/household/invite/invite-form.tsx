@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useState } from "react";
-import { Copy, Link2 } from "lucide-react";
+import { Copy, Link2, Clock3, ShieldCheck } from "lucide-react";
 
 import { createInviteAction, type CreateInviteState } from "./actions";
 
@@ -31,25 +31,41 @@ export function InviteForm() {
   }
 
   return (
-    <div className="mt-8 space-y-5">
-      <form action={action}>
-        <button className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60" disabled={pending} type="submit">
-          <Link2 size={17} /> {pending ? "Gerando convite…" : state.code ? "Gerar novo convite" : "Gerar convite"}
+    <div className="space-y-5">
+      <ul className="space-y-3 text-sm leading-5 text-muted-foreground">
+        <li className="flex gap-3">
+          <Clock3 size={20} aria-hidden="true" className="shrink-0 text-ink" />
+          O link vale por 48 horas e só pode ser usado uma vez. Gerar outro invalida o anterior.
+        </li>
+        <li className="flex gap-3">
+          <ShieldCheck size={20} aria-hidden="true" className="shrink-0 text-ink" />
+          A outra pessoa precisa ter uma conta e concluir a verificação em duas etapas.
+        </li>
+      </ul>
+      {state.error && <p role="alert" className="rounded-xl bg-destructive-soft p-3 text-sm text-destructive">{state.error}</p>}
+      {inviteLink && !pending && (
+        <div className="space-y-3">
+          <label className="block text-sm font-medium">
+            Link privado
+            <input className="mt-2 h-12 w-full rounded-xl border border-ink bg-surface px-3 text-base"
+              readOnly value={inviteLink} onFocus={(event) => event.currentTarget.select()} />
+          </label>
+          <button className="inline-flex items-center justify-center gap-2 min-h-12 w-full cursor-pointer rounded-full bg-primary px-6 text-sm font-extrabold tracking-[0.04em] text-primary-foreground uppercase hover:bg-primary/85 disabled:cursor-wait disabled:opacity-60" onClick={copyLink} type="button">
+            <Copy size={18} aria-hidden="true" /> Copiar link
+          </button>
+          <p role="status" className="text-sm text-muted-foreground">
+            {copied ? "Link copiado. Envie para a pessoa convidada." : copyError ? "Selecione o link acima e copie manualmente." : "Copie o link e envie em uma conversa privada."}
+          </p>
+        </div>
+      )}
+      <form action={action} onSubmit={() => { setCopied(false); setCopyError(false); }}>
+        <button className={`inline-flex items-center justify-center gap-2 ${state.code
+          ? "min-h-11 w-full rounded-xl border border-ink text-sm font-semibold text-ink hover:bg-surface"
+          : "min-h-12 w-full cursor-pointer rounded-full bg-primary px-6 text-sm font-extrabold tracking-[0.04em] text-primary-foreground uppercase hover:bg-primary/85 disabled:cursor-wait disabled:opacity-60"}`} disabled={pending} type="submit">
+          <Link2 size={18} aria-hidden="true" />
+          {pending ? "Gerando convite…" : state.code ? "Substituir convite" : "Gerar link de convite"}
         </button>
       </form>
-      {state.error ? <p aria-live="polite" className="text-sm text-destructive">{state.error}</p> : null}
-      {state.code ? (
-        <div className="space-y-3 rounded-2xl border border-border bg-white p-4">
-          <p className="text-sm font-medium">Convite válido por 48 horas</p>
-          <p className="text-xs leading-5 text-muted-foreground">Envie este link apenas para o segundo membro. Ele poderá ser usado uma vez e perde a validade quando você gerar outro.</p>
-          <div className="flex gap-2">
-            <input aria-label="Link de convite" className="h-10 min-w-0 flex-1 rounded-lg border border-border bg-muted px-3 text-xs" readOnly value={inviteLink} />
-            <button aria-label="Copiar link de convite" className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-white hover:bg-muted" onClick={copyLink} type="button"><Copy size={16} /></button>
-          </div>
-          {copied ? <p aria-live="polite" className="text-xs text-primary">Link copiado.</p> : null}
-          {copyError || (!copied && typeof navigator !== "undefined" && !navigator.clipboard) ? <p className="text-xs text-muted-foreground">Selecione e copie o link acima.</p> : null}
-        </div>
-      ) : null}
     </div>
   );
 }

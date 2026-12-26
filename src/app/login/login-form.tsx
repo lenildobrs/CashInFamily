@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/client";
+import { Button } from "@/components/ui/button";
 
 import { signInAction, type LoginState } from "./actions";
 import { loginSchema } from "@/lib/validation/auth";
@@ -57,18 +58,18 @@ export function LoginForm({ inviteError, nextPath }: { inviteError: boolean; nex
     <form action={action} className="mt-8 space-y-5" onSubmit={validate}>
       {inviteError ? <p aria-live="polite" className="text-sm text-destructive">Este convite expirou ou já foi usado. Peça um novo convite ao administrador da família.</p> : null}
       <input name="next" type="hidden" value={nextPath} />
-      <label className="block space-y-2 text-sm font-medium">
+      <label className="block space-y-2 text-sm font-bold">
         E-mail
-        <input autoComplete="email" className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" name="email" required type="email" />
+        <input autoComplete="email" className="h-12 w-full rounded-2xl border-[1.5px] border-ink bg-white px-4 text-base font-normal outline-none focus-visible:ring-4 focus-visible:ring-ink/20" name="email" required type="email" />
       </label>
-      <label className="block space-y-2 text-sm font-medium">
+      <label className="block space-y-2 text-sm font-bold">
         Senha
-        <input autoComplete="current-password" className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" minLength={12} name="password" required type="password" />
+        <input autoComplete="current-password" className="h-12 w-full rounded-2xl border-[1.5px] border-ink bg-white px-4 text-base font-normal outline-none focus-visible:ring-4 focus-visible:ring-ink/20" minLength={12} name="password" required type="password" />
       </label>
       {clientError || state.error ? <p aria-live="polite" className="text-sm text-destructive">{clientError || state.error}</p> : null}
-      <button className="h-11 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60" disabled={pending} type="submit">
+      <Button className="w-full" disabled={pending} size="lg" type="submit">
         {pending ? "Entrando…" : "Entrar"}
-      </button>
+      </Button>
       <p className="text-center text-xs leading-5 text-muted-foreground">Acesso restrito aos membros da família. O cadastro público está desativado.</p>
     </form>
   );

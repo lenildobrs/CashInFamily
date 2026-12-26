@@ -52,3 +52,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Design (FinHome)
+- Visual: fundo claro #fbfcf4, verde quase preto (--ink #0c2a0a), limão (--lime #bfe40f). Use sempre os tokens (bg-ink, bg-lime, bg-lime-soft, bg-surface, text-muted-foreground, text-positive, bg-destructive-soft). Não escreva cores em hexadecimal nas classes.
+- Fontes: next/font/google (Plus Jakarta Sans e Anton). A CSP só aceita 'self', então não use <link> do Google Fonts. Títulos grandes: classe font-display.
+- A CSP bloqueia o atributo style=. Não use style inline; use classes, variáveis CSS em classes ou SVG.
+- Botões: use Button/buttonVariants (pílula). Principal = limão (default); secundário = dark ou outline. Altura mínima 48 px nos controles principais.
+- Páginas internas usam <AppShell> (menu lateral no desktop, barra inferior no celular) fora do <Suspense>, e <ContentSkeleton /> como fallback, para a navegação aparecer na hora.
+- Não mostre números inventados: só dados que existem no banco.

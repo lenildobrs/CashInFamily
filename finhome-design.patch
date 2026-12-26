@@ -1,0 +1,1104 @@
+diff --git a/.gitignore b/.gitignore
+index 7b8da95..e00131f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -40,3 +40,7 @@ yarn-error.log*
+ # typescript
+ *.tsbuildinfo
+ next-env.d.ts
++
++# supabase local state
++supabase/.temp
++supabase/.branches
+diff --git a/AGENTS.md b/AGENTS.md
+index c23aa55..200813f 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -52,3 +52,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
+ Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+ 
+ <!-- END:nextjs-agent-upgrade -->
++
++## Design (FinHome)
++- Visual: fundo claro #fbfcf4, verde quase preto (--ink #0c2a0a), limão (--lime #bfe40f). Use sempre os tokens (bg-ink, bg-lime, bg-lime-soft, bg-surface, text-muted-foreground, text-positive, bg-destructive-soft). Não escreva cores em hexadecimal nas classes.
++- Fontes: next/font/google (Plus Jakarta Sans e Anton). A CSP só aceita 'self', então não use <link> do Google Fonts. Títulos grandes: classe font-display.
++- A CSP bloqueia o atributo style=. Não use style inline; use classes, variáveis CSS em classes ou SVG.
++- Botões: use Button/buttonVariants (pílula). Principal = limão (default); secundário = dark ou outline. Altura mínima 48 px nos controles principais.
++- Páginas internas usam <AppShell> (menu lateral no desktop, barra inferior no celular) fora do <Suspense>, e <ContentSkeleton /> como fallback, para a navegação aparecer na hora.
++- Não mostre números inventados: só dados que existem no banco.
+diff --git a/package-lock.json b/package-lock.json
+index 82351b2..c372fbb 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,11 +1,11 @@
+ {
+-  "name": "financas-a-dois",
++  "name": "finhome",
+   "version": "0.1.0",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+-      "name": "financas-a-dois",
++      "name": "finhome",
+       "version": "0.1.0",
+       "dependencies": {
+         "@base-ui/react": "^1.9.0",
+diff --git a/package.json b/package.json
+index 795775f..18dca5c 100644
+--- a/package.json
++++ b/package.json
+@@ -1,5 +1,5 @@
+ {
+-  "name": "financas-a-dois",
++  "name": "finhome",
+   "version": "0.1.0",
+   "private": true,
+   "scripts": {
+diff --git a/src/app/accounts/account-manager.tsx b/src/app/accounts/account-manager.tsx
+index da80e74..2e3aee5 100644
+--- a/src/app/accounts/account-manager.tsx
++++ b/src/app/accounts/account-manager.tsx
+@@ -47,8 +47,8 @@ export function AccountManager({ accounts, members }: { accounts: Account[]; mem
+     <div className="mt-8 space-y-8">
+       <CreateAccountForm members={members} />
+       {accounts.length === 0 ? (
+-        <section className="rounded-2xl border border-dashed border-[#cbd5c5] bg-white/55 px-6 py-12 text-center">
+-          <Landmark className="mx-auto text-[#657b61]" size={24} />
++        <section className="rounded-2xl border border-dashed border-border bg-white/55 px-6 py-12 text-center">
++          <Landmark className="mx-auto text-ink" size={24} />
+           <h2 className="mt-4 text-lg font-semibold">Nenhuma conta cadastrada</h2>
+           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Cadastre as contas da família para acompanhar onde o dinheiro está guardado.</p>
+         </section>
+@@ -122,16 +122,16 @@ function AccountCard({ account, members }: { account: Account; members: Househol
+     <article className={`rounded-2xl border border-border/80 bg-white/80 p-5 ${account.is_active ? "" : "opacity-75"}`}>
+       <div className="flex items-start justify-between gap-3">
+         <div className="flex min-w-0 items-center gap-3">
+-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#e9eee5] text-[#657b61]"><Landmark size={20} /></span>
++          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface text-ink"><Landmark size={20} /></span>
+           <div className="min-w-0"><h3 className="truncate font-semibold">{account.nickname}</h3><p className="truncate text-sm text-muted-foreground">{account.bank_name}</p></div>
+         </div>
+-        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${account.is_active ? "bg-[#e4eee5] text-[#526b55]" : "bg-muted text-muted-foreground"}`}>{account.is_active ? "Ativa" : "Inativa"}</span>
++        <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${account.is_active ? "bg-surface text-ink" : "bg-muted text-muted-foreground"}`}>{account.is_active ? "Ativa" : "Inativa"}</span>
+       </div>
+       <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
+         <div><p className="text-xs text-muted-foreground">Tipo</p><p className="mt-1 font-medium">{accountTypeLabels[account.type]}</p></div>
+         <div><p className="text-xs text-muted-foreground">Titular</p><p className="mt-1 font-medium">{holder}</p></div>
+       </div>
+-      <div className="mt-5 rounded-xl bg-[#f5f7f2] p-4">
++      <div className="mt-5 rounded-xl bg-surface p-4">
+         <p className="text-xs text-muted-foreground">Saldo atual</p>
+         <p className="mt-1 text-2xl font-semibold tracking-tight">{formatCurrency(account.current_balance)}</p>
+         <p className="mt-1 text-xs text-muted-foreground">Atualizado em {new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium" }).format(new Date(account.balance_updated_at))}</p>
+diff --git a/src/app/accounts/page.tsx b/src/app/accounts/page.tsx
+index e6ba169..78399b5 100644
+--- a/src/app/accounts/page.tsx
++++ b/src/app/accounts/page.tsx
+@@ -1,13 +1,14 @@
+-import Link from "next/link";
+-import { ArrowLeft, Landmark } from "lucide-react";
+ import { redirect } from "next/navigation";
+ import { Suspense } from "react";
+ 
+ import { AccountManager } from "./account-manager";
++import { AppShell } from "@/components/app-shell";
++import { ContentSkeleton } from "@/components/content-skeleton";
++import { PageHeader } from "@/components/page-header";
+ import { createClient } from "@/lib/supabase/server";
+ 
+ export default function AccountsPage() {
+-  return <Suspense fallback={<main className="min-h-screen" />}><AccountsContent /></Suspense>;
++  return <AppShell><Suspense fallback={<ContentSkeleton />}><AccountsContent /></Suspense></AppShell>;
+ }
+ 
+ async function AccountsContent() {
+@@ -24,12 +25,8 @@ async function AccountsContent() {
+   ]);
+ 
+   return (
+-    <main className="mx-auto min-h-screen w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
+-      <Link className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" href="/"><ArrowLeft size={16} /> Voltar ao painel</Link>
+-      <div className="mt-6 flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Landmark size={22} /></div>
+-      <p className="mt-6 text-sm font-medium text-[#71856e]">Inventário financeiro</p>
+-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Contas</h1>
+-      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Cadastre as contas da família e mantenha o saldo atualizado. Não informe senhas bancárias ou dados de cartão.</p>
++    <div className="space-y-8">
++      <PageHeader title="Contas" description="Cadastre as contas da família e mantenha o saldo atualizado. Não informe senhas bancárias ou dados de cartão." />
+       {membersError || accountsError ? (
+         <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar as contas. Confira se as migrações pendentes foram aplicadas ao Supabase.</p>
+       ) : !members?.length ? (
+@@ -37,6 +34,6 @@ async function AccountsContent() {
+       ) : (
+         <AccountManager accounts={(accounts ?? []) as Parameters<typeof AccountManager>[0]["accounts"]} members={members} />
+       )}
+-    </main>
++    </div>
+   );
+ }
+diff --git a/src/app/categories/page.tsx b/src/app/categories/page.tsx
+index aeffcf6..515ddf9 100644
+--- a/src/app/categories/page.tsx
++++ b/src/app/categories/page.tsx
+@@ -1,14 +1,15 @@
+ import { redirect } from "next/navigation";
+ import { Suspense } from "react";
+-import Link from "next/link";
+-import { ArrowLeft, Tags } from "lucide-react";
+ 
+ import { CategoryManager } from "./category-manager";
++import { AppShell } from "@/components/app-shell";
++import { ContentSkeleton } from "@/components/content-skeleton";
++import { PageHeader } from "@/components/page-header";
+ import { createClient } from "@/lib/supabase/server";
+ import { categoryIcons } from "@/lib/validation/category";
+ 
+ export default function CategoriesPage() {
+-  return <Suspense fallback={<main className="min-h-screen" />}><CategoriesContent /></Suspense>;
++  return <AppShell><Suspense fallback={<ContentSkeleton />}><CategoriesContent /></Suspense></AppShell>;
+ }
+ 
+ async function CategoriesContent() {
+@@ -26,13 +27,9 @@ async function CategoriesContent() {
+     .order("name");
+ 
+   return (
+-    <main className="mx-auto min-h-screen w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
+-      <Link className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" href="/"><ArrowLeft size={16} /> Voltar ao painel</Link>
+-      <div className="mt-6 flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Tags size={22} /></div>
+-      <p className="mt-6 text-sm font-medium text-[#71856e]">Organização</p>
+-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Categorias</h1>
+-      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Personalize as categorias compartilhadas da casa. As categorias padrão podem ser renomeadas e ter cor e ícone alterados.</p>
++    <div className="space-y-8">
++      <PageHeader title="Categorias" description="Personalize as categorias compartilhadas da casa. As categorias padrão podem ser renomeadas e ter cor e ícone alterados." />
+       {error ? <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar as categorias. Confira se as migrações foram aplicadas ao Supabase.</p> : <CategoryManager categories={(categories ?? []) as Array<{ id: string; name: string; kind: "income" | "expense"; color: string; icon: (typeof categoryIcons)[number]; is_default: boolean; updated_at: string }>} />}
+-    </main>
++    </div>
+   );
+ }
+diff --git a/src/app/globals.css b/src/app/globals.css
+index 313bcbc..9696498 100644
+--- a/src/app/globals.css
++++ b/src/app/globals.css
+@@ -7,9 +7,16 @@
+ @theme inline {
+   --color-background: var(--background);
+   --color-foreground: var(--foreground);
+-  --font-sans: Arial, Helvetica, sans-serif;
++  --font-sans: var(--font-jakarta), system-ui, -apple-system, "Segoe UI", sans-serif;
++  --font-display: var(--font-anton), Impact, "Arial Narrow", sans-serif;
+   --font-mono: "SFMono-Regular", Consolas, monospace;
+   --font-heading: var(--font-sans);
++  --color-ink: var(--ink);
++  --color-lime: var(--lime);
++  --color-lime-soft: var(--lime-soft);
++  --color-surface: var(--surface);
++  --color-positive: var(--positive);
++  --color-destructive-soft: var(--destructive-soft);
+   --color-sidebar-ring: var(--sidebar-ring);
+   --color-sidebar-border: var(--sidebar-border);
+   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+@@ -50,72 +57,44 @@
+ 
+ :root {
+   color-scheme: light;
+-  --background: #f7f8f4;
+-  --foreground: #29352c;
+-  --card: oklch(1 0 0);
+-  --card-foreground: oklch(0.145 0 0);
+-  --popover: oklch(1 0 0);
+-  --popover-foreground: oklch(0.145 0 0);
+-  --primary: #526b55;
+-  --primary-foreground: #ffffff;
+-  --secondary: oklch(0.97 0 0);
+-  --secondary-foreground: oklch(0.205 0 0);
+-  --muted: oklch(0.97 0 0);
+-  --muted-foreground: #6b756d;
+-  --accent: oklch(0.97 0 0);
+-  --accent-foreground: oklch(0.205 0 0);
+-  --destructive: oklch(0.577 0.245 27.325);
+-  --border: oklch(0.922 0 0);
+-  --input: oklch(0.922 0 0);
+-  --ring: oklch(0.708 0 0);
+-  --chart-1: oklch(0.87 0 0);
+-  --chart-2: oklch(0.556 0 0);
+-  --chart-3: oklch(0.439 0 0);
+-  --chart-4: oklch(0.371 0 0);
+-  --chart-5: oklch(0.269 0 0);
+-  --radius: 0.625rem;
+-  --sidebar: oklch(0.985 0 0);
+-  --sidebar-foreground: oklch(0.145 0 0);
+-  --sidebar-primary: oklch(0.205 0 0);
+-  --sidebar-primary-foreground: oklch(0.985 0 0);
+-  --sidebar-accent: oklch(0.97 0 0);
+-  --sidebar-accent-foreground: oklch(0.205 0 0);
+-  --sidebar-border: oklch(0.922 0 0);
+-  --sidebar-ring: oklch(0.708 0 0);
+-}
+-
+-.dark {
+-  --background: oklch(0.145 0 0);
+-  --foreground: oklch(0.985 0 0);
+-  --card: oklch(0.205 0 0);
+-  --card-foreground: oklch(0.985 0 0);
+-  --popover: oklch(0.205 0 0);
+-  --popover-foreground: oklch(0.985 0 0);
+-  --primary: oklch(0.922 0 0);
+-  --primary-foreground: oklch(0.205 0 0);
+-  --secondary: oklch(0.269 0 0);
+-  --secondary-foreground: oklch(0.985 0 0);
+-  --muted: oklch(0.269 0 0);
+-  --muted-foreground: oklch(0.708 0 0);
+-  --accent: oklch(0.269 0 0);
+-  --accent-foreground: oklch(0.985 0 0);
+-  --destructive: oklch(0.704 0.191 22.216);
+-  --border: oklch(1 0 0 / 10%);
+-  --input: oklch(1 0 0 / 15%);
+-  --ring: oklch(0.556 0 0);
+-  --chart-1: oklch(0.87 0 0);
+-  --chart-2: oklch(0.556 0 0);
+-  --chart-3: oklch(0.439 0 0);
+-  --chart-4: oklch(0.371 0 0);
+-  --chart-5: oklch(0.269 0 0);
+-  --sidebar: oklch(0.205 0 0);
+-  --sidebar-foreground: oklch(0.985 0 0);
+-  --sidebar-primary: oklch(0.488 0.243 264.376);
+-  --sidebar-primary-foreground: oklch(0.985 0 0);
+-  --sidebar-accent: oklch(0.269 0 0);
+-  --sidebar-accent-foreground: oklch(0.985 0 0);
+-  --sidebar-border: oklch(1 0 0 / 10%);
+-  --sidebar-ring: oklch(0.556 0 0);
++  --background: #fbfcf4;
++  --foreground: #0c2a0a;
++  --ink: #0c2a0a;
++  --lime: #bfe40f;
++  --lime-soft: #dbe8a8;
++  --surface: #f0f2e8;
++  --positive: #2d6a00;
++  --card: #ffffff;
++  --card-foreground: #0c2a0a;
++  --popover: #ffffff;
++  --popover-foreground: #0c2a0a;
++  --primary: #bfe40f;
++  --primary-foreground: #0c2a0a;
++  --secondary: #f0f2e8;
++  --secondary-foreground: #0c2a0a;
++  --muted: #f0f2e8;
++  --muted-foreground: #566348;
++  --accent: #dbe8a8;
++  --accent-foreground: #0c2a0a;
++  --destructive: #8a2a16;
++  --destructive-soft: #fde3dc;
++  --border: #d9dfc6;
++  --input: #0c2a0a;
++  --ring: #0c2a0a;
++  --chart-1: #bfe40f;
++  --chart-2: #86cf5f;
++  --chart-3: #3f9fd9;
++  --chart-4: #123a0f;
++  --chart-5: #dbe8a8;
++  --radius: 1rem;
++  --sidebar: #0c2a0a;
++  --sidebar-foreground: #ffffff;
++  --sidebar-primary: #bfe40f;
++  --sidebar-primary-foreground: #0c2a0a;
++  --sidebar-accent: rgba(255, 255, 255, 0.1);
++  --sidebar-accent-foreground: #ffffff;
++  --sidebar-border: rgba(255, 255, 255, 0.14);
++  --sidebar-ring: #bfe40f;
+ }
+ 
+ @layer base {
+@@ -124,9 +103,18 @@
+   }
+   body {
+     @apply bg-background text-foreground;
+-    font-family: Arial, Helvetica, sans-serif;
++    -webkit-font-smoothing: antialiased;
++    overscroll-behavior-y: none;
+   }
+   html {
+     @apply font-sans;
+   }
+ }
++
++@layer utilities {
++  .font-display {
++    font-family: var(--font-display);
++    font-weight: 400;
++    text-transform: uppercase;
++  }
++}
+diff --git a/src/app/household/accept/page.tsx b/src/app/household/accept/page.tsx
+index 6b29034..0b1b13f 100644
+--- a/src/app/household/accept/page.tsx
++++ b/src/app/household/accept/page.tsx
+@@ -28,8 +28,8 @@ async function HouseholdAcceptContent() {
+   return (
+     <main className="flex min-h-screen items-center justify-center px-5 py-12">
+       <section className="w-full max-w-md rounded-3xl border border-border/80 bg-white/90 p-7 shadow-sm sm:p-9">
+-        <div className="flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Heart size={22} /></div>
+-        <p className="mt-6 text-sm font-medium text-[#71856e]">Finanças a Dois</p>
++        <div className="flex size-12 items-center justify-center rounded-2xl bg-lime-soft text-ink"><Heart size={22} /></div>
++        <p className="mt-6 text-sm font-medium text-muted-foreground">Finanças a Dois</p>
+         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Aceitar convite da casa</h1>
+         <p className="mt-2 text-sm leading-6 text-muted-foreground">Confirme seu nome para entrar no espaço financeiro compartilhado.</p>
+         <AcceptInviteForm authenticated={authenticated} />
+diff --git a/src/app/household/invite/page.tsx b/src/app/household/invite/page.tsx
+index b246adb..ab34056 100644
+--- a/src/app/household/invite/page.tsx
++++ b/src/app/household/invite/page.tsx
+@@ -30,8 +30,8 @@ async function HouseholdInviteContent() {
+     <main className="flex min-h-screen items-center justify-center px-5 py-12">
+       <section className="w-full max-w-md rounded-3xl border border-border/80 bg-white/90 p-7 shadow-sm sm:p-9">
+         <Link className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" href="/"><ArrowLeft size={16} /> Voltar ao painel</Link>
+-        <div className="mt-6 flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Heart size={22} /></div>
+-        <p className="mt-6 text-sm font-medium text-[#71856e]">Casa de vocês</p>
++        <div className="mt-6 flex size-12 items-center justify-center rounded-2xl bg-lime-soft text-ink"><Heart size={22} /></div>
++        <p className="mt-6 text-sm font-medium text-muted-foreground">Casa de vocês</p>
+         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Convide o segundo membro</h1>
+         <p className="mt-2 text-sm leading-6 text-muted-foreground">Gere um link privado para compartilhar. A outra pessoa precisa ter uma conta e concluir a verificação em duas etapas antes de aceitar.</p>
+         <InviteForm />
+diff --git a/src/app/household/setup/page.tsx b/src/app/household/setup/page.tsx
+index b098c05..10afe33 100644
+--- a/src/app/household/setup/page.tsx
++++ b/src/app/household/setup/page.tsx
+@@ -29,8 +29,8 @@ async function HouseholdSetupContent() {
+   return (
+     <main className="flex min-h-screen items-center justify-center px-5 py-12">
+       <section className="w-full max-w-md rounded-3xl border border-border/80 bg-white/90 p-7 shadow-sm sm:p-9">
+-        <div className="flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Heart size={22} /></div>
+-        <p className="mt-6 text-sm font-medium text-[#71856e]">Primeiro passo</p>
++        <div className="flex size-12 items-center justify-center rounded-2xl bg-lime-soft text-ink"><Heart size={22} /></div>
++        <p className="mt-6 text-sm font-medium text-muted-foreground">Primeiro passo</p>
+         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Crie a casa de vocês</h1>
+         <p className="mt-2 text-sm leading-6 text-muted-foreground">A casa reúne as finanças do casal em um espaço privado. Depois você poderá convidar o segundo membro.</p>
+         <SetupForm />
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index 3274157..4bad036 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -1,15 +1,39 @@
+-import type { Metadata } from "next";
++import type { Metadata, Viewport } from "next";
++import { Anton, Plus_Jakarta_Sans } from "next/font/google";
+ import "./globals.css";
+ 
++const jakarta = Plus_Jakarta_Sans({
++  subsets: ["latin"],
++  weight: ["500", "600", "700", "800"],
++  variable: "--font-jakarta",
++  display: "swap",
++});
++
++const anton = Anton({
++  subsets: ["latin"],
++  weight: "400",
++  variable: "--font-anton",
++  display: "swap",
++});
++
+ export const metadata: Metadata = {
+-  title: "Finanças a Dois",
+-  description: "Um espaço tranquilo para cuidar das finanças em conjunto.",
++  title: { default: "FinHome", template: "%s | FinHome" },
++  description: "Finanças a Dois, só para vocês.",
++  applicationName: "FinHome",
++  appleWebApp: { capable: true, title: "FinHome", statusBarStyle: "default" },
++};
++
++export const viewport: Viewport = {
++  width: "device-width",
++  initialScale: 1,
++  viewportFit: "cover",
++  themeColor: "#0c2a0a",
+ };
+ 
+ export default function RootLayout({ children }: LayoutProps<"/">) {
+   return (
+-    <html lang="pt-BR" className="h-full antialiased">
+-      <body className="min-h-full">{children}</body>
++    <html lang="pt-BR" className={`${jakarta.variable} ${anton.variable} h-full antialiased`}>
++      <body className="min-h-full bg-background font-sans text-foreground">{children}</body>
+     </html>
+   );
+ }
+diff --git a/src/app/login/login-form.tsx b/src/app/login/login-form.tsx
+index bde87a1..bf5183f 100644
+--- a/src/app/login/login-form.tsx
++++ b/src/app/login/login-form.tsx
+@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, type FormEvent } from "react";
+ import { useRouter } from "next/navigation";
+ 
+ import { createClient } from "@/lib/supabase/client";
++import { Button } from "@/components/ui/button";
+ 
+ import { signInAction, type LoginState } from "./actions";
+ import { loginSchema } from "@/lib/validation/auth";
+@@ -57,18 +58,18 @@ export function LoginForm({ inviteError, nextPath }: { inviteError: boolean; nex
+     <form action={action} className="mt-8 space-y-5" onSubmit={validate}>
+       {inviteError ? <p aria-live="polite" className="text-sm text-destructive">Este convite expirou ou já foi usado. Peça um novo convite ao administrador da família.</p> : null}
+       <input name="next" type="hidden" value={nextPath} />
+-      <label className="block space-y-2 text-sm font-medium">
++      <label className="block space-y-2 text-sm font-bold">
+         E-mail
+-        <input autoComplete="email" className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" name="email" required type="email" />
++        <input autoComplete="email" className="h-12 w-full rounded-2xl border-[1.5px] border-ink bg-white px-4 text-base font-normal outline-none focus-visible:ring-4 focus-visible:ring-ink/20" name="email" required type="email" />
+       </label>
+-      <label className="block space-y-2 text-sm font-medium">
++      <label className="block space-y-2 text-sm font-bold">
+         Senha
+-        <input autoComplete="current-password" className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal outline-none focus-visible:ring-2 focus-visible:ring-ring" minLength={12} name="password" required type="password" />
++        <input autoComplete="current-password" className="h-12 w-full rounded-2xl border-[1.5px] border-ink bg-white px-4 text-base font-normal outline-none focus-visible:ring-4 focus-visible:ring-ink/20" minLength={12} name="password" required type="password" />
+       </label>
+       {clientError || state.error ? <p aria-live="polite" className="text-sm text-destructive">{clientError || state.error}</p> : null}
+-      <button className="h-11 w-full rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60" disabled={pending} type="submit">
++      <Button className="w-full" disabled={pending} size="lg" type="submit">
+         {pending ? "Entrando…" : "Entrar"}
+-      </button>
++      </Button>
+       <p className="text-center text-xs leading-5 text-muted-foreground">Acesso restrito aos membros da família. O cadastro público está desativado.</p>
+     </form>
+   );
+diff --git a/src/app/login/page.tsx b/src/app/login/page.tsx
+index 19bb8dd..73ed213 100644
+--- a/src/app/login/page.tsx
++++ b/src/app/login/page.tsx
+@@ -1,13 +1,13 @@
+ import { redirect } from "next/navigation";
+ import { Suspense } from "react";
+-import { Heart } from "lucide-react";
+ 
+ import { LoginForm } from "./login-form";
++import { WelcomeArt } from "@/components/welcome-art";
+ import { createClient } from "@/lib/supabase/server";
+ import { getContinuationPath } from "@/lib/auth/continuation";
+ 
+ export default function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; invite?: string; error?: string }> }) {
+-  return <Suspense fallback={<main className="min-h-screen" />}><LoginContent searchParams={searchParams} /></Suspense>;
++  return <Suspense fallback={<main className="min-h-dvh bg-background" />}><LoginContent searchParams={searchParams} /></Suspense>;
+ }
+ 
+ async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: string; invite?: string; error?: string }> }) {
+@@ -23,16 +23,24 @@ async function LoginContent({ searchParams }: { searchParams: Promise<{ next?: s
+   }
+ 
+   return (
+-    <main className="flex min-h-screen items-center justify-center px-5 py-12">
+-      <section className="w-full max-w-md rounded-3xl border border-border/80 bg-white/90 p-7 shadow-sm sm:p-9">
+-        <div className="flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Heart size={22} /></div>
+-        <p className="mt-6 text-sm font-medium text-[#71856e]">Finanças a Dois</p>
+-        <h1 className="mt-2 text-2xl font-semibold tracking-tight">Acesse sua conta</h1>
+-        <p className="mt-2 text-sm leading-6 text-muted-foreground">Entre para acompanhar os planos e as finanças da família.</p>
+-        <LoginForm inviteError={params.invite === "invalid" || params.error === "access_denied"} nextPath={nextPath} />
++    <main className="grid min-h-dvh md:grid-cols-2">
++      <section className="hidden flex-col justify-between bg-lime p-12 text-ink md:flex">
++        <span className="text-2xl font-extrabold tracking-tight">FinHome</span>
++        <WelcomeArt className="mx-auto w-full max-w-md" />
++        <p className="font-display text-6xl leading-none xl:text-7xl">O dinheiro<br />de vocês dois,<br />em um só lugar</p>
++      </section>
++      <section className="flex items-center justify-center px-5 py-10 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
++        <div className="w-full max-w-md">
++          <div className="md:hidden">
++            <span className="text-xl font-extrabold tracking-tight">FinHome</span>
++            <WelcomeArt className="mx-auto mt-2 w-60" />
++            <p className="font-display text-center text-4xl leading-none">O dinheiro de vocês dois,<br />em um só lugar</p>
++          </div>
++          <h1 className="mt-8 text-3xl font-extrabold tracking-tight md:mt-0">Bem-vindo de volta</h1>
++          <p className="mt-2 text-sm leading-6 text-muted-foreground">Finanças a Dois, só para vocês.</p>
++          <LoginForm inviteError={params.invite === "invalid" || params.error === "access_denied"} nextPath={nextPath} />
++        </div>
+       </section>
+     </main>
+   );
+ }
+-
+-
+diff --git a/src/app/mfa/page.tsx b/src/app/mfa/page.tsx
+index ee9fee4..7847a93 100644
+--- a/src/app/mfa/page.tsx
++++ b/src/app/mfa/page.tsx
+@@ -29,8 +29,8 @@ async function MfaContent({ searchParams }: { searchParams: Promise<{ next?: str
+   return (
+     <main className="flex min-h-screen items-center justify-center px-5 py-12">
+       <section className="w-full max-w-md rounded-3xl border border-border/80 bg-white/90 p-7 shadow-sm sm:p-9">
+-        <div className="flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><ShieldCheck size={22} /></div>
+-        <p className="mt-6 text-sm font-medium text-[#71856e]">Proteção da conta</p>
++        <div className="flex size-12 items-center justify-center rounded-2xl bg-lime-soft text-ink"><ShieldCheck size={22} /></div>
++        <p className="mt-6 text-sm font-medium text-muted-foreground">Proteção da conta</p>
+         <h1 className="mt-2 text-2xl font-semibold tracking-tight">Verificação em duas etapas</h1>
+         <p className="mt-2 text-sm leading-6 text-muted-foreground">{verifiedFactorId ? "Digite o código atual do seu aplicativo autenticador." : "Antes de continuar, configure seu aplicativo autenticador."}</p>
+         <MfaForm verifiedFactorId={verifiedFactorId} nextPath={nextPath} />
+diff --git a/src/app/page.tsx b/src/app/page.tsx
+index 3df69c2..24f5fac 100644
+--- a/src/app/page.tsx
++++ b/src/app/page.tsx
+@@ -1,13 +1,16 @@
+-import { ArrowDownLeft, ArrowUpRight, Heart, Plus, Wallet, Percent } from "lucide-react";
++import { ArrowDownLeft, ArrowUpRight, ChevronRight, Percent, Plus, Tags, UserPlus, Wallet } from "lucide-react";
+ import { redirect } from "next/navigation";
+ import { Suspense } from "react";
+ import Link from "next/link";
+ 
++import { AppShell } from "@/components/app-shell";
++import { ContentSkeleton } from "@/components/content-skeleton";
+ import { SessionActions } from "@/app/session-actions";
++import { buttonVariants } from "@/components/ui/button";
+ import { createClient } from "@/lib/supabase/server";
+ 
+ export default function Home() {
+-  return <Suspense fallback={<main className="min-h-screen" />}><HomeContent /></Suspense>;
++  return <AppShell><Suspense fallback={<ContentSkeleton />}><HomeContent /></Suspense></AppShell>;
+ }
+ 
+ async function HomeContent() {
+@@ -21,7 +24,7 @@ async function HomeContent() {
+ 
+   const { data: membership, error: membershipError } = await supabase
+     .from("household_members")
+-    .select("id, role, household_id")
++    .select("id, role, household_id, display_name")
+     .maybeSingle();
+   if (membershipError || !membership) redirect("/household/setup");
+ 
+@@ -30,9 +33,10 @@ async function HomeContent() {
+   const month = dateParts.find((part) => part.type === "month")?.value ?? "01";
+   const monthStart = `${year}-${month}-01`;
+   const nextMonthStart = new Date(Date.UTC(Number(year), Number(month), 1)).toISOString().slice(0, 10);
+-  const [{ data: monthTransactions, error: transactionsError }, { data: accounts, error: accountsError }] = await Promise.all([
++  const [{ data: monthTransactions, error: transactionsError }, { data: accounts, error: accountsError }, { data: recent }] = await Promise.all([
+     supabase.from("transactions").select("kind, amount").gte("transaction_date", monthStart).lt("transaction_date", nextMonthStart),
+     supabase.from("accounts").select("current_balance").eq("is_active", true),
++    supabase.from("transactions").select("id, kind, amount, transaction_date, description").order("transaction_date", { ascending: false }).order("created_at", { ascending: false }).limit(5),
+   ]);
+   const transactionTotals = (monthTransactions ?? []).reduce((totals, transaction) => {
+     const amountInCents = toCents(transaction.amount);
+@@ -42,54 +46,101 @@ async function HomeContent() {
+   }, { income: BigInt(0), expenses: BigInt(0) });
+   const accountBalance = (accounts ?? []).reduce((sum, account) => sum + toCents(account.current_balance), BigInt(0));
+   const monthLabel = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric", timeZone: "America/Fortaleza" }).format(new Date(`${monthStart}T12:00:00-03:00`));
+-  const summaries = [
+-    { label: "Receitas", value: transactionsError ? "—" : formatCents(transactionTotals.income), icon: ArrowDownLeft, tone: "mint", detail: "Neste mês" },
+-    { label: "Despesas", value: transactionsError ? "—" : formatCents(transactionTotals.expenses), icon: ArrowUpRight, tone: "rose", detail: "Neste mês" },
+-    { label: "Sobra do mês", value: transactionsError ? "—" : formatCents(transactionTotals.income - transactionTotals.expenses), icon: Wallet, tone: "sage", detail: "Receitas menos despesas" },
+-    { label: "Renda comprometida", value: transactionsError ? "—" : transactionTotals.income > BigInt(0) ? `${((Number(transactionTotals.expenses * BigInt(10000) / transactionTotals.income) / 100)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%` : "0,00%", icon: Percent, tone: "sage", detail: "Despesas ÷ receitas" },
+-    { label: "Saldo das contas", value: accountsError ? "—" : formatCents(accountBalance), icon: Wallet, tone: "mint", detail: "Contas ativas" },
+-  ];
++  const hour = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hourCycle: "h23", timeZone: "America/Fortaleza" }).format(new Date()));
++  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
++  const firstName = String(membership.display_name ?? "").trim().split(/\s+/)[0];
++  const leftover = transactionTotals.income - transactionTotals.expenses;
++  const committed = transactionTotals.income > BigInt(0)
++    ? `${(Number(transactionTotals.expenses * BigInt(10000) / transactionTotals.income) / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
++    : "0,00%";
++  const failed = Boolean(transactionsError);
+ 
+   return (
+-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col px-5 py-8 sm:px-8 sm:py-12">
++    <div className="flex flex-col gap-6">
+       <header className="flex items-center justify-between gap-4">
+-        <a href="#inicio" className="flex items-center gap-3" aria-label="Finanças a Dois, início">
+-          <span className="flex size-11 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><Heart size={21} strokeWidth={2.2} /></span>
+-          <span><span className="block text-sm font-semibold tracking-tight">Finanças a Dois</span><span className="block text-xs text-muted-foreground">Planejando juntos</span></span>
+-        </a>
+-        <div className="flex items-center gap-2">
+-          <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/transactions">Lançamentos</Link>
+-          <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/accounts">Contas</Link>
+-          <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/categories">Categorias</Link>
+-          {membership.role === "owner" ? <Link className="rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white" href="/household/invite">Convidar membro</Link> : null}
+-          <SessionActions />
++        <div>
++          <p className="text-sm text-muted-foreground">{firstName ? `Oi, ${firstName}` : "Oi"}</p>
++          <h1 className="text-2xl font-extrabold tracking-tight md:text-3xl">{greeting}</h1>
++        </div>
++        <div className="flex items-center gap-3">
++          <Link className={`${buttonVariants()} hidden md:inline-flex`} href="/transactions"><Plus size={18} strokeWidth={2.4} aria-hidden="true" /> Lançar gasto</Link>
++          <div className="md:hidden"><SessionActions /></div>
+         </div>
+       </header>
+ 
+-      <section id="inicio" className="mt-14 flex flex-col justify-between gap-6 sm:mt-20 sm:flex-row sm:items-end">
+-        <div><p className="text-sm font-medium text-[#71856e]">Seu espaço compartilhado</p><h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">Olá, vocês dois <span aria-hidden="true">🌿</span></h1><p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">Um lugar tranquilo para acompanhar as finanças e construir planos em conjunto.</p></div>
+-        <Link href="/transactions" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#526b55] px-4 text-sm font-medium text-white shadow-sm transition hover:bg-[#425945] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#526b55]"><Plus size={17} /> Adicionar lançamento</Link>
+-      </section>
++      <div className="grid gap-6 lg:grid-cols-12">
++        <section aria-label="Saldo total" className="flex min-h-48 flex-col rounded-[2rem] bg-lime p-6 text-ink lg:col-span-7 md:min-h-56 md:p-8">
++          <div className="flex items-center justify-between gap-3 text-sm font-semibold">
++            <span>Saldo das contas</span>
++            <span className="rounded-full border-[1.5px] border-ink px-3 py-1 text-xs font-extrabold tracking-wide">{(accounts ?? []).length} {(accounts ?? []).length === 1 ? "conta ativa" : "contas ativas"}</span>
++          </div>
++          <p className="mt-auto pt-8 text-4xl font-extrabold tracking-tight md:text-6xl">{accountsError ? "—" : formatCents(accountBalance)}</p>
++        </section>
+ 
+-      <section aria-label="Resumo financeiro" className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+-        {summaries.map(({ label, value, icon: Icon, tone, detail }) => (
+-          <article key={label} className="rounded-2xl border border-border/80 bg-white/80 p-5 shadow-[0_3px_16px_rgba(51,65,48,0.035)]">
+-            <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{label}</p><span className={`flex size-9 items-center justify-center rounded-xl ${tone === "rose" ? "bg-[#f7e9e5] text-[#b87568]" : tone === "mint" ? "bg-[#e4eee5] text-[#58785b]" : "bg-[#ecefe5] text-[#71805d]"}`}><Icon size={18} /></span></div>
+-            <p className="mt-5 text-2xl font-semibold tracking-tight">{value}</p><p className="mt-1 text-xs text-muted-foreground">{detail}</p>
+-          </article>
+-        ))}
+-      </section>
++        <div className="flex justify-between gap-2 md:hidden">
++          <Link className={`${buttonVariants({ variant: "dark" })} flex-1`} href="/transactions"><Plus size={18} aria-hidden="true" /> Lançar</Link>
++          <Link className={`${buttonVariants({ variant: "dark" })} flex-1`} href="/accounts"><Wallet size={18} aria-hidden="true" /> Contas</Link>
++          <Link className={`${buttonVariants({ variant: "dark" })} flex-1`} href="/categories"><Tags size={18} aria-hidden="true" /> Categorias</Link>
++        </div>
++
++        <Link href="/transactions" className="group flex min-h-24 items-center gap-4 rounded-[1.75rem] bg-ink p-6 text-white lg:col-span-5 lg:min-h-56 lg:flex-col lg:items-start lg:justify-between">
++          <span className="flex-1 lg:flex-none">
++            <span className="block text-sm font-semibold text-white/75">Sobra de {monthLabel}</span>
++            <span className="mt-1 block text-3xl font-extrabold tracking-tight md:text-4xl">{failed ? "—" : formatCents(leftover)}</span>
++            <span className="mt-1 block text-xs text-white/75">Receitas menos despesas neste mês</span>
++          </span>
++          <span className="flex size-11 items-center justify-center rounded-full bg-lime text-ink transition-transform group-hover:translate-x-0.5"><ChevronRight size={22} strokeWidth={2.4} aria-hidden="true" /></span>
++        </Link>
++      </div>
++
++      {(transactionsError || accountsError) ? <p className="rounded-2xl border border-border bg-white px-4 py-3 text-sm text-muted-foreground">Não foi possível carregar parte do resumo. Confira se as migrações pendentes foram aplicadas ao Supabase.</p> : null}
+ 
+-      {(transactionsError || accountsError) ? <p className="mt-4 rounded-xl border border-border bg-white/80 px-4 py-3 text-sm text-muted-foreground">Não foi possível carregar parte do resumo. Confira se as migrações pendentes foram aplicadas ao Supabase.</p> : null}
++      <section aria-label="Resumo do mês" className="grid grid-cols-2 gap-3 lg:grid-cols-3">
++        <Stat icon={ArrowDownLeft} label="Receitas" value={failed ? "—" : formatCents(transactionTotals.income)} />
++        <Stat icon={ArrowUpRight} label="Despesas" value={failed ? "—" : formatCents(transactionTotals.expenses)} />
++        <Stat icon={Percent} label="Renda comprometida" value={failed ? "—" : committed} className="col-span-2 lg:col-span-1" />
++      </section>
+ 
+-      <section className="mt-6 rounded-2xl border border-dashed border-[#cbd5c5] bg-white/55 px-6 py-12 text-center sm:py-16">
+-        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#e9eee5] text-[#657b61]"><Wallet size={22} /></span>
+-        <h2 className="mt-4 text-lg font-semibold">Resumo de {monthLabel}</h2><p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted-foreground">Os valores do painel refletem os lançamentos manuais e as contas ativas cadastradas.</p>
+-        <Link href="/transactions" className="mt-5 inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-white px-4 text-sm font-medium transition hover:bg-[#f6f7f3]"><Plus size={16} /> Registrar lançamento</Link>
++      <section aria-label="Movimentações recentes">
++        <div className="mb-3 flex items-baseline justify-between">
++          <h2 className="text-lg font-extrabold">Movimentações</h2>
++          <Link className="text-sm font-bold underline-offset-4 hover:underline" href="/transactions">Ver tudo</Link>
++        </div>
++        {(recent ?? []).length ? (
++          <ul className="space-y-2">
++            {(recent ?? []).map((transaction) => {
++              const isIncome = transaction.kind === "income";
++              const date = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Fortaleza" }).format(new Date(`${transaction.transaction_date}T12:00:00-03:00`));
++              return (
++                <li key={transaction.id} className="flex h-16 items-center gap-3 rounded-[1.25rem] bg-surface px-4">
++                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink text-white">{isIncome ? <ArrowDownLeft size={20} aria-hidden="true" /> : <ArrowUpRight size={20} aria-hidden="true" />}</span>
++                  <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold">{transaction.description}</span><span className="block text-xs text-muted-foreground">{date}</span></span>
++                  <span className={`text-sm font-extrabold ${isIncome ? "text-positive" : ""}`}>{isIncome ? "+ " : "- "}{formatCents(toCents(transaction.amount))}</span>
++                </li>
++              );
++            })}
++          </ul>
++        ) : (
++          <div className="rounded-[1.75rem] border border-dashed border-border px-6 py-10 text-center">
++            <p className="text-sm text-muted-foreground">Os lançamentos aparecem aqui assim que vocês registrarem o primeiro.</p>
++            <Link className={`${buttonVariants({ variant: "dark" })} mt-4`} href="/transactions"><Plus size={16} aria-hidden="true" /> Registrar lançamento</Link>
++          </div>
++        )}
+       </section>
+ 
+-      <footer className="mt-auto pt-12 text-center text-xs text-muted-foreground">Feito para cuidar dos planos de vocês, um mês de cada vez.</footer>
+-    </main>
++      {membership.role === "owner" ? (
++        <Link className={`${buttonVariants({ variant: "outline" })} self-start`} href="/household/invite"><UserPlus size={18} aria-hidden="true" /> Convidar membro</Link>
++      ) : null}
++    </div>
++  );
++}
++
++function Stat({ icon: Icon, label, value, className = "" }: { icon: typeof Wallet; label: string; value: string; className?: string }) {
++  return (
++    <article className={`rounded-3xl bg-surface p-5 ${className}`}>
++      <div className="flex items-center justify-between"><p className="text-sm text-muted-foreground">{label}</p><span className="flex size-9 items-center justify-center rounded-xl bg-ink text-white"><Icon size={18} aria-hidden="true" /></span></div>
++      <p className="mt-4 text-2xl font-extrabold tracking-tight">{value}</p>
++    </article>
+   );
+ }
+ 
+diff --git a/src/app/session-actions.tsx b/src/app/session-actions.tsx
+index 79e3400..9838c19 100644
+--- a/src/app/session-actions.tsx
++++ b/src/app/session-actions.tsx
+@@ -1,12 +1,14 @@
+ "use client";
+ 
+ import { useActionState, type FormEvent } from "react";
++import { LogOut } from "lucide-react";
+ 
+ import { signOutAction, signOutAllAction, type SignOutAllState } from "@/app/login/actions";
++import { cn } from "@/lib/utils";
+ 
+ const initialState: SignOutAllState = {};
+ 
+-export function SessionActions() {
++export function SessionActions({ placement = "down", tone = "light" }: { placement?: "up" | "down"; tone?: "light" | "dark" }) {
+   const [state, action, pending] = useActionState(signOutAllAction, initialState);
+ 
+   function confirmSignOutAll(event: FormEvent<HTMLFormElement>) {
+@@ -17,13 +19,25 @@ export function SessionActions() {
+ 
+   return (
+     <details className="relative">
+-      <summary className="cursor-pointer list-none rounded-full border border-border bg-white/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-white">Sessão</summary>
+-      <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-border bg-white p-3 shadow-lg">
++      <summary
++        className={cn(
++          "flex h-12 cursor-pointer list-none items-center gap-3 rounded-full px-5 text-sm font-bold transition-colors [&::-webkit-details-marker]:hidden",
++          tone === "dark" ? "text-white/85 hover:bg-white/10" : "border-[1.5px] border-ink text-ink hover:bg-ink/5",
++        )}
++      >
++        <LogOut size={18} aria-hidden="true" /> Sessão
++      </summary>
++      <div
++        className={cn(
++          "absolute z-40 w-64 rounded-2xl bg-white p-2 text-ink shadow-xl ring-1 ring-border",
++          placement === "up" ? "bottom-full left-0 mb-2" : "top-full right-0 mt-2",
++        )}
++      >
+         <form action={signOutAction}>
+-          <button className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-muted" type="submit">Sair deste aparelho</button>
++          <button className="h-11 w-full rounded-xl px-3 text-left text-sm font-medium hover:bg-surface" type="submit">Sair deste aparelho</button>
+         </form>
+         <form action={action} className="mt-1" onSubmit={confirmSignOutAll}>
+-          <button className="w-full rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-muted disabled:opacity-60" disabled={pending} type="submit">{pending ? "Encerrando…" : "Sair de todos os aparelhos"}</button>
++          <button className="h-11 w-full rounded-xl px-3 text-left text-sm font-medium text-destructive hover:bg-surface disabled:opacity-60" disabled={pending} type="submit">{pending ? "Encerrando…" : "Sair de todos os aparelhos"}</button>
+           {state.error ? <p aria-live="polite" className="px-3 py-2 text-xs text-destructive">{state.error}</p> : null}
+         </form>
+       </div>
+diff --git a/src/app/transactions/page.tsx b/src/app/transactions/page.tsx
+index 465f2a4..04ca18f 100644
+--- a/src/app/transactions/page.tsx
++++ b/src/app/transactions/page.tsx
+@@ -1,13 +1,14 @@
+-import Link from "next/link";
+-import { ArrowLeft, ReceiptText } from "lucide-react";
+ import { redirect } from "next/navigation";
+ import { Suspense } from "react";
+ 
+ import { TransactionManager } from "./transaction-manager";
++import { AppShell } from "@/components/app-shell";
++import { ContentSkeleton } from "@/components/content-skeleton";
++import { PageHeader } from "@/components/page-header";
+ import { createClient } from "@/lib/supabase/server";
+ 
+ export default function TransactionsPage() {
+-  return <Suspense fallback={<main className="min-h-screen" />}><TransactionsContent /></Suspense>;
++  return <AppShell><Suspense fallback={<ContentSkeleton />}><TransactionsContent /></Suspense></AppShell>;
+ }
+ 
+ async function TransactionsContent() {
+@@ -35,12 +36,8 @@ async function TransactionsContent() {
+   const today = `${datePart("year")}-${datePart("month")}-${datePart("day")}`;
+ 
+   return (
+-    <main className="mx-auto min-h-screen w-full max-w-5xl px-5 py-8 sm:px-8 sm:py-12">
+-      <Link className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground" href="/"><ArrowLeft size={16} /> Voltar ao painel</Link>
+-      <div className="mt-6 flex size-12 items-center justify-center rounded-2xl bg-[#e3eadf] text-[#526b55]"><ReceiptText size={22} /></div>
+-      <p className="mt-6 text-sm font-medium text-[#71856e]">Movimentações da casa</p>
+-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">Lançamentos</h1>
+-      <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Registre receitas e despesas manuais e acompanhe o histórico compartilhado.</p>
++    <div className="space-y-8">
++      <PageHeader title="Lançamentos" description="Registre receitas e despesas manuais e acompanhe o histórico compartilhado." />
+       {membersError || categoriesError || accountsError || transactionsError ? (
+         <p className="mt-8 rounded-xl border border-border bg-white p-5 text-sm leading-6 text-muted-foreground">Não foi possível carregar os lançamentos. Confira se as migrações pendentes foram aplicadas ao Supabase.</p>
+       ) : !members?.length ? (
+@@ -54,6 +51,6 @@ async function TransactionsContent() {
+           transactions={(transactions ?? []) as Parameters<typeof TransactionManager>[0]["transactions"]}
+         />
+       )}
+-    </main>
++    </div>
+   );
+ }
+diff --git a/src/app/transactions/transaction-manager.tsx b/src/app/transactions/transaction-manager.tsx
+index 62236ea..d7cdd6b 100644
+--- a/src/app/transactions/transaction-manager.tsx
++++ b/src/app/transactions/transaction-manager.tsx
+@@ -57,7 +57,7 @@ export function TransactionManager({
+       <CreateTransactionForm categories={categories} accounts={accounts} members={members} today={today} />
+       <section>
+         <div className="flex items-end justify-between gap-3">
+-          <div><p className="text-sm font-medium text-[#71856e]">Histórico</p><h2 className="mt-1 text-xl font-semibold">Lançamentos recentes</h2></div>
++          <div><p className="text-sm font-medium text-muted-foreground">Histórico</p><h2 className="mt-1 text-xl font-semibold">Lançamentos recentes</h2></div>
+           <span className="text-xs text-muted-foreground">{filteredTransactions.length} de {transactions.length}</span>
+         </div>
+         <div className="mt-4 grid gap-3 rounded-2xl border border-border/80 bg-white/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
+@@ -76,7 +76,7 @@ export function TransactionManager({
+               return (
+                 <article className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-white/80 p-4" key={`${transaction.id}-${transaction.updated_at ?? ""}`}>
+                   <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+-                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${isIncome ? "bg-[#e4eee5] text-[#58785b]" : "bg-[#f7e9e5] text-[#b87568]"}`}>{isIncome ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}</span>
++                  <span className={`flex size-10 shrink-0 items-center justify-center rounded-xl ${isIncome ? "bg-surface text-ink" : "bg-destructive-soft text-destructive"}`}>{isIncome ? <ArrowDownLeft size={18} /> : <ArrowUpRight size={18} />}</span>
+                   <div className="min-w-0 flex-1">
+                     <p className="truncate font-medium">{transaction.description}</p>
+                     <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+@@ -84,7 +84,7 @@ export function TransactionManager({
+                       {account ? <><span>·</span><span>{account.nickname}</span></> : null}
+                     </div>
+                   </div>
+-                  <p className={`shrink-0 font-semibold ${isIncome ? "text-[#526b55]" : "text-[#a8665d]"}`}>{isIncome ? "+" : "−"}{formatCurrency(transaction.amount)}</p>
++                  <p className={`shrink-0 font-semibold ${isIncome ? "text-ink" : "text-destructive"}`}>{isIncome ? "+" : "−"}{formatCurrency(transaction.amount)}</p>
+                   </div>
+                   <div className="flex flex-wrap items-center gap-3 border-t border-border/70 pt-3">
+                     <details className="group flex-1">
+@@ -98,7 +98,7 @@ export function TransactionManager({
+             })}
+           </div>
+         ) : (
+-          <div className="mt-4 rounded-2xl border border-dashed border-[#cbd5c5] bg-white/55 px-6 py-10 text-center">
++          <div className="mt-4 rounded-2xl border border-dashed border-border bg-white/55 px-6 py-10 text-center">
+             <p className="font-medium">Ainda não há lançamentos</p>
+             <p className="mt-2 text-sm text-muted-foreground">O primeiro registro aparecerá aqui depois de salvar.</p>
+           </div>
+@@ -145,7 +145,7 @@ function CreateTransactionForm({
+ 
+   return (
+     <section className="rounded-2xl border border-border bg-white/85 p-5 shadow-[0_3px_16px_rgba(51,65,48,0.035)] sm:p-6">
+-      <div className="flex items-center gap-2"><span className="flex size-9 items-center justify-center rounded-xl bg-[#e9eee5] text-[#657b61]"><Plus size={18} /></span><h2 className="text-base font-semibold">Novo lançamento</h2></div>
++      <div className="flex items-center gap-2"><span className="flex size-9 items-center justify-center rounded-xl bg-surface text-ink"><Plus size={18} /></span><h2 className="text-base font-semibold">Novo lançamento</h2></div>
+       <form action={action} className="mt-5 grid gap-4 sm:grid-cols-2" onSubmit={validate} ref={formRef}>
+         <label className="space-y-1.5 text-sm font-medium">Tipo<select className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal" name="kind" onChange={(event) => { const nextKind = event.target.value as TransactionKind; setKind(nextKind); setCategoryId(categories.find((category) => category.kind === nextKind)?.id ?? ""); }} value={kind}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
+         <label className="space-y-1.5 text-sm font-medium">Valor<input autoComplete="off" className="h-11 w-full rounded-xl border border-border bg-white px-3 font-normal" inputMode="decimal" name="amount" placeholder="0,00" required /></label>
+@@ -180,7 +180,7 @@ function EditTransactionForm({ transaction, categories, accounts, members }: { t
+     } else setClientError("");
+   }
+ 
+-  return <form action={action} className="mt-4 grid gap-3 rounded-xl bg-[#f8f9f6] p-4 sm:grid-cols-2" onSubmit={validate}>
++  return <form action={action} className="mt-4 grid gap-3 rounded-xl bg-surface p-4 sm:grid-cols-2" onSubmit={validate}>
+     <input name="transactionId" type="hidden" value={transaction.id} />
+     <label className="space-y-1 text-sm font-medium">Tipo<select className="h-10 w-full rounded-lg border border-border bg-white px-3 font-normal" name="kind" onChange={(event) => { const next = event.target.value as TransactionKind; setKind(next); setCategoryId(categories.find((category) => category.kind === next)?.id ?? ""); }} value={kind}><option value="expense">Despesa</option><option value="income">Receita</option></select></label>
+     <label className="space-y-1 text-sm font-medium">Valor<input className="h-10 w-full rounded-lg border border-border bg-white px-3 font-normal" defaultValue={String(transaction.amount).replace(".", ",")} inputMode="decimal" name="amount" required /></label>
+diff --git a/src/components/app-shell.tsx b/src/components/app-shell.tsx
+new file mode 100644
+index 0000000..a52eeb5
+--- /dev/null
++++ b/src/components/app-shell.tsx
+@@ -0,0 +1,102 @@
++"use client";
++
++import Link from "next/link";
++import { usePathname } from "next/navigation";
++import { Home, Plus, ReceiptText, Tags, Wallet, type LucideIcon } from "lucide-react";
++
++import { SessionActions } from "@/app/session-actions";
++import { cn } from "@/lib/utils";
++
++type NavItem = { href: string; label: string; icon: LucideIcon };
++
++const items: NavItem[] = [
++  { href: "/", label: "Início", icon: Home },
++  { href: "/transactions", label: "Lançamentos", icon: ReceiptText },
++  { href: "/accounts", label: "Contas", icon: Wallet },
++  { href: "/categories", label: "Categorias", icon: Tags },
++];
++
++function useIsActive() {
++  const pathname = usePathname();
++  return (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
++}
++
++function Wordmark({ className }: { className?: string }) {
++  return (
++    <span className={cn("text-xl font-extrabold tracking-tight", className)}>
++      FinHome<span aria-hidden="true" className="ml-1 inline-block size-1.5 rounded-full bg-lime align-super" />
++    </span>
++  );
++}
++
++export function AppShell({ children }: { children: React.ReactNode }) {
++  const isActive = useIsActive();
++  const [home, transactions, accounts, categories] = items;
++
++  return (
++    <div className="min-h-dvh">
++      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col bg-ink p-4 text-white md:flex">
++        <Link className="px-4 pt-3 pb-8 text-white" href="/" aria-label="FinHome, início">
++          <Wordmark />
++        </Link>
++        <nav aria-label="Navegação principal" className="flex flex-col gap-1.5">
++          {items.map(({ href, label, icon: Icon }) => (
++            <Link
++              key={href}
++              href={href}
++              aria-current={isActive(href) ? "page" : undefined}
++              className={cn(
++                "flex h-12 items-center gap-3 rounded-2xl px-4 text-[15px] font-bold transition-colors",
++                isActive(href) ? "bg-lime text-ink" : "text-white/85 hover:bg-white/10",
++              )}
++            >
++              <Icon size={20} aria-hidden="true" />
++              {label}
++            </Link>
++          ))}
++        </nav>
++        <div className="mt-auto">
++          <SessionActions placement="up" tone="dark" />
++        </div>
++      </aside>
++
++      <main className="md:pl-[248px]">
++        <div className="mx-auto w-full max-w-5xl px-5 pt-[max(1.75rem,env(safe-area-inset-top))] pb-32 md:px-10 md:pt-10 md:pb-12">
++          {children}
++        </div>
++      </main>
++
++      <nav
++        aria-label="Navegação principal"
++        className="fixed inset-x-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex h-16 items-center justify-around rounded-full bg-ink px-2 shadow-[0_10px_30px_rgba(12,42,10,0.35)] md:hidden"
++      >
++        {[home, transactions].map(({ href, label, icon: Icon }) => (
++          <MobileItem key={href} href={href} label={label} active={isActive(href)}><Icon size={22} aria-hidden="true" /></MobileItem>
++        ))}
++        <Link
++          href="/transactions"
++          aria-label="Adicionar lançamento"
++          className="flex size-12 items-center justify-center rounded-full border-2 border-white/85 text-white"
++        >
++          <Plus size={22} strokeWidth={2.4} aria-hidden="true" />
++        </Link>
++        {[accounts, categories].map(({ href, label, icon: Icon }) => (
++          <MobileItem key={href} href={href} label={label} active={isActive(href)}><Icon size={22} aria-hidden="true" /></MobileItem>
++        ))}
++      </nav>
++    </div>
++  );
++}
++
++function MobileItem({ href, label, active, children }: { href: string; label: string; active: boolean; children: React.ReactNode }) {
++  return (
++    <Link
++      href={href}
++      aria-label={label}
++      aria-current={active ? "page" : undefined}
++      className={cn("flex size-12 items-center justify-center rounded-full transition-colors", active ? "bg-lime text-ink" : "text-white")}
++    >
++      {children}
++    </Link>
++  );
++}
+diff --git a/src/components/content-skeleton.tsx b/src/components/content-skeleton.tsx
+new file mode 100644
+index 0000000..d99bb48
+--- /dev/null
++++ b/src/components/content-skeleton.tsx
+@@ -0,0 +1,15 @@
++export function ContentSkeleton() {
++  return (
++    <div role="status" aria-live="polite" aria-label="Carregando" className="space-y-4">
++      <div className="h-9 w-56 rounded-full bg-surface motion-safe:animate-pulse" />
++      <div className="h-44 rounded-[2rem] bg-surface motion-safe:animate-pulse" />
++      <div className="grid grid-cols-2 gap-3">
++        <div className="h-24 rounded-3xl bg-surface motion-safe:animate-pulse" />
++        <div className="h-24 rounded-3xl bg-surface motion-safe:animate-pulse" />
++      </div>
++      <div className="h-16 rounded-[1.25rem] bg-surface motion-safe:animate-pulse" />
++      <div className="h-16 rounded-[1.25rem] bg-surface motion-safe:animate-pulse" />
++      <span className="sr-only">Carregando…</span>
++    </div>
++  );
++}
+diff --git a/src/components/page-header.tsx b/src/components/page-header.tsx
+new file mode 100644
+index 0000000..c71f646
+--- /dev/null
++++ b/src/components/page-header.tsx
+@@ -0,0 +1,8 @@
++export function PageHeader({ title, description }: { title: string; description?: string }) {
++  return (
++    <header>
++      <h1 className="font-display text-4xl leading-none md:text-5xl">{title}</h1>
++      {description ? <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">{description}</p> : null}
++    </header>
++  );
++}
+diff --git a/src/components/ui/button.tsx b/src/components/ui/button.tsx
+index 99c609e..3c612ec 100644
+--- a/src/components/ui/button.tsx
++++ b/src/components/ui/button.tsx
+@@ -3,33 +3,27 @@ import { cva, type VariantProps } from "class-variance-authority"
+ import { cn } from "@/lib/utils"
+ 
+ const buttonVariants = cva(
+-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
++  "group/button inline-flex shrink-0 items-center justify-center rounded-full border border-transparent bg-clip-padding text-sm font-bold whitespace-nowrap transition-all outline-none select-none focus-visible:ring-4 focus-visible:ring-ink/25 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-4 aria-invalid:ring-destructive/20 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+   {
+     variants: {
+       variant: {
+-        default: "bg-primary text-primary-foreground hover:bg-primary/80",
+-        outline:
+-          "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+-        secondary:
+-          "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
+-        ghost:
+-          "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+-        destructive:
+-          "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
+-        link: "text-primary underline-offset-4 hover:underline",
++        default: "bg-primary font-extrabold text-primary-foreground hover:bg-primary/85",
++        dark: "bg-ink text-white hover:bg-ink/90",
++        outline: "border-[1.5px] border-ink bg-transparent text-ink hover:bg-ink/5 aria-expanded:bg-ink/5",
++        secondary: "bg-surface text-ink hover:bg-surface/70",
++        ghost: "text-ink hover:bg-ink/5 aria-expanded:bg-ink/5",
++        destructive: "bg-destructive-soft text-destructive hover:bg-destructive-soft/70 focus-visible:ring-destructive/20",
++        link: "rounded-none text-ink underline underline-offset-4 hover:no-underline",
+       },
+       size: {
+-        default:
+-          "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+-        xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",
+-        sm: "h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
+-        lg: "h-9 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
+-        icon: "size-8",
+-        "icon-xs":
+-          "size-6 rounded-[min(var(--radius-md),10px)] in-data-[slot=button-group]:rounded-lg [&_svg:not([class*='size-'])]:size-3",
+-        "icon-sm":
+-          "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
+-        "icon-lg": "size-9",
++        default: "h-12 gap-2 px-6",
++        xs: "h-8 gap-1 px-3 text-xs [&_svg:not([class*='size-'])]:size-3",
++        sm: "h-10 gap-1.5 px-4 text-[0.8rem] [&_svg:not([class*='size-'])]:size-3.5",
++        lg: "h-14 gap-2 px-8 text-sm tracking-[0.06em] uppercase",
++        icon: "size-12",
++        "icon-xs": "size-8 [&_svg:not([class*='size-'])]:size-3",
++        "icon-sm": "size-10",
++        "icon-lg": "size-14",
+       },
+     },
+     defaultVariants: {
+diff --git a/src/components/welcome-art.tsx b/src/components/welcome-art.tsx
+new file mode 100644
+index 0000000..ff52bba
+--- /dev/null
++++ b/src/components/welcome-art.tsx
+@@ -0,0 +1,35 @@
++function Coin({ x, y, r }: { x: number; y: number; r: number }) {
++  return (
++    <g>
++      <ellipse cx={x} cy={y + r + 6} rx={r * 0.8} ry={4} fill="rgba(12,42,10,0.14)" />
++      <circle cx={x} cy={y} r={r} fill="#f4f8d6" />
++      <circle cx={x} cy={y} r={r - 4} fill="none" stroke="#8fae00" strokeWidth={2} />
++      <text x={x} y={y + r * 0.28} textAnchor="middle" fontSize={r * 0.75} fontWeight={800} fill="#0c2a0a">R$</text>
++    </g>
++  );
++}
++
++export function WelcomeArt({ className }: { className?: string }) {
++  return (
++    <svg viewBox="0 0 390 270" className={className} aria-hidden="true">
++      <g transform="translate(212 168) rotate(-16)">
++        <rect x="-92" y="-58" width="184" height="116" rx="16" fill="#3f9fd9" />
++        <rect x="-92" y="-30" width="184" height="22" fill="#2f86bd" />
++      </g>
++      <g transform="translate(196 150) rotate(-4)">
++        <rect x="-92" y="-58" width="184" height="116" rx="16" fill="#123a0f" />
++        <rect x="-92" y="-30" width="184" height="22" fill="#0c2a0a" />
++      </g>
++      <g transform="translate(178 126) rotate(9)">
++        <rect x="-92" y="-58" width="184" height="116" rx="16" fill="#86cf5f" />
++        <rect x="-70" y="-34" width="30" height="22" rx="5" fill="#e8d27a" />
++        <rect x="-70" y="22" width="90" height="6" rx="3" fill="rgba(12,42,10,0.35)" />
++        <rect x="-70" y="34" width="50" height="6" rx="3" fill="rgba(12,42,10,0.25)" />
++      </g>
++      <Coin x={70} y={62} r={20} />
++      <Coin x={318} y={84} r={22} />
++      <Coin x={92} y={202} r={14} />
++      <Coin x={300} y={214} r={17} />
++    </svg>
++  );
++}
